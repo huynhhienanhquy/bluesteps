@@ -24,12 +24,6 @@ export const eventArtwork = {
 };
 export const newsArtwork = {
   hero: require('../../assets/images/news/hero-banner.png'),
-  people: [
-    require('../../assets/images/news/ellipse.png'),
-    require('../../assets/images/news/ellipse1.png'),
-    require('../../assets/images/news/ellipse2.png'),
-    require('../../assets/images/news/ellipse3.png'),
-  ],
   arrow: require('../../assets/icons/news/arrow.svg'),
   search: require('../../assets/icons/news/search.svg'),
   menu: require('../../assets/icons/news/menu.svg'),

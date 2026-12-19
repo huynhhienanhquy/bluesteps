@@ -1,4 +1,4 @@
-import type { ComponentProps, PropsWithChildren, ReactNode, Ref } from 'react';
+import type { ComponentProps, ComponentRef, PropsWithChildren, ReactNode, Ref } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -90,7 +90,7 @@ export function DesignScreen({
   background?: string;
   footer?: ReactNode;
   headerStyle?: ViewStyle;
-  scrollRef?: Ref<ScrollView>;
+  scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
 }>) {
   const { colors } = useApp();
   return (

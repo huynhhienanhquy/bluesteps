@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, type ComponentRef } from 'react';
 import { router, useScrollToTop, type Href } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useApp } from '../../providers';
@@ -38,7 +38,7 @@ export function HomeScreen() {
   const compact = width < 410;
   const narrow = width < 380;
   const largeText = fontScale > 1.1;
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   useScrollToTop(scroll);
   const wallet = useResource<Schemas['Wallet']>('/v1/me/wallet', true);
   const events = usePages<Schemas['GreenEvent']>('/v1/events');
@@ -280,7 +280,9 @@ export function HomeScreen() {
                       color={colors.brand}
                       style={{ lineHeight: 13, flex: 1 }}
                     >
-                      {event.reservedCount} người tham gia
+                      {event.details.registrationMode === 'external'
+                        ? event.topic
+                        : `${event.reservedCount} người tham gia`}
                     </Label>
                     <Artwork source={a.imgIconArrow} width={18} />
                   </View>

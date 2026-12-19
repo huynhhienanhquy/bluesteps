@@ -187,7 +187,7 @@ function OnboardingFlow() {
   const draft = useDraft(preferences.data, user?.id);
   type Choices = {
     interests: NonNullable<Schemas['Preferences']['interests']>;
-    goal: Schemas['Preferences']['goal'];
+    goal: NonNullable<Schemas['Preferences']['goal']> | null;
   };
   type Experience = Choices & { remindersEnabled: boolean; reminderTime: string | null };
   const notifications = useResource<Schemas['NotificationPreferences']>(

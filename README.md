@@ -2,7 +2,7 @@
 
 Ứng dụng Expo/React Native đã nối API Python/FastAPI và PostgreSQL/PostGIS. Chức năng quét rác gửi ảnh chụp hoặc ảnh thư viện tới API để nhận diện bằng trọng số **EfficientNetB0_FastKAN** đã train, hiển thị 10 nhóm rác, độ tin cậy và hướng dẫn phân loại tương ứng. Xem [cấu hình và kiểm chứng mô hình](docs/waste-model-integration.md).
 
-Bộ dữ liệu hiển thị đã có đủ 3 nhóm rác, 9 vật phẩm, bài đọc, hoạt động, điểm thu gom, quà và ảnh minh họa; dữ liệu cá nhân được thêm vào đúng tài khoản đã chọn. Xem [hướng dẫn và bằng chứng](docs/display-data.md).
+Danh mục công khai gồm hướng dẫn phân loại có trích nguồn, bài đọc của BlueSteps, điểm thu gom do đơn vị vận hành công bố và hoạt động có thông tin từ ban tổ chức. Xem [nguồn dữ liệu và cách xuất bản](docs/verified-data.md).
 
 Backend trong workspace đã chuyển sang Supabase PostgreSQL qua Session pooler, TLS `verify-full` và login runtime riêng. Database local cũ được giữ nguyên; cấu hình trước chuyển đổi được sao lưu trong thư mục `.local` bị gitignore. Xem [báo cáo kết nối Supabase](docs/supabase-connection.md).
 
@@ -12,9 +12,7 @@ Backend trong workspace đã chuyển sang Supabase PostgreSQL qua Session poole
 
 Yêu cầu Node 22.14+, pnpm 11.25.0, Python 3.12 và PostgreSQL 17/PostGIS. Workspace hiện tại đã có môi trường backend và database local cổng 55432. Cài mới theo [hướng dẫn API](apps/api/README.md).
 
-Sau khi đã cấu hình backend, chạy `pnpm dev:connected` để mở frontend development tại `http://localhost:8081`, API và worker cùng nhau. Lệnh kiểm tra database/API trước khi mở frontend; tự khởi động lại portable PostgreSQL của workspace nếu cấu hình dùng cluster local cổng 55432. API đang ready sẽ được tái sử dụng. Ctrl+C chỉ dừng các process do lệnh này tạo. Lệnh này dành cho web trên máy tính; điện thoại dùng [cấu hình LAN](docs/expo-go.md).
-
-Để chạy app trên điện thoại bằng Expo Go, dừng phiên web rồi chạy `pnpm go:connected`, nối điện thoại cùng Wi-Fi và quét QR mới trong terminal. Lệnh này mở API LAN và tự truyền đúng địa chỉ API vào app.
+Sau khi đã cấu hình backend, chạy `pnpm dev:connected` để mở Expo Go, API trên LAN và worker. Kết nối điện thoại cùng Wi-Fi rồi quét mã QR trong terminal. Lệnh kiểm tra database/API trước khi khởi động Metro và tự truyền địa chỉ API LAN vào app. Nếu dùng portable PostgreSQL của workspace ở cổng 55432, lệnh sẽ tự khởi động lại database khi cần. API đang sẵn sàng sẽ được tái sử dụng. Ctrl+C dừng các tiến trình do lệnh này tạo. Xem [hướng dẫn Expo Go](docs/expo-go.md).
 
 Nếu điện thoại gặp timeout qua LAN, dùng `pnpm go:tunnel:connected` để mở tunnel tạm thời cho cả bundle và API. Dừng phiên cũ trước, rồi quét QR mới. Người dùng đã cho phép chế độ tunnel trong phiên khắc phục lỗi; xem phạm vi và cách đóng tunnel ở [Expo Go](docs/expo-go.md).
 

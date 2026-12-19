@@ -3,6 +3,7 @@ import {
   type PropsWithChildren,
   type ReactNode,
   type ComponentProps,
+  type ComponentRef,
   type Ref,
 } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
@@ -36,7 +37,7 @@ export function RewardPage({
   background?: string;
   titleArtwork?: ComponentProps<typeof Artwork>['source'];
   backdrop?: ReactNode;
-  scrollRef?: Ref<ScrollView>;
+  scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
 }>) {
   const { colors } = useApp();
   const insets = useSafeAreaInsets();

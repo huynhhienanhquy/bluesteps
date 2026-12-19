@@ -1,5 +1,7 @@
 # Dữ liệu mẫu database
 
+Tài liệu ghi lại lần tạo fixture cũ. Xem [danh mục công khai hiện hành](verified-data.md).
+
 **Cập nhật hiển thị:** sau lượt seed ban đầu bên dưới, đã xuất bản danh mục mẫu và bổ sung dữ liệu cho tài khoản được chọn. Xem [dữ liệu hiển thị hiện hành](display-data.md). Phần `synthetic=true` bên dưới mô tả trạng thái của lần seed ban đầu.
 
 Ngày 02/11/2026, thêm **3 dòng mẫu vào mỗi bảng trong 48 bảng `app_private`**, tổng cộng **144 dòng** trên Supabase đang cấu hình trong `apps/api/.env`. Dữ liệu có sẵn được giữ nguyên, vì vậy một số bảng có tổng số dòng lớn hơn 3. Schema hệ thống Supabase, bảng migration và PostGIS không thuộc bộ dữ liệu này.
@@ -12,13 +14,13 @@ Từ `apps/api`:
 
 ```powershell
 # Kiểm tra ràng buộc rồi rollback, không giữ dữ liệu.
-& .venv/Scripts/python.exe scripts/seed_sample.py --allow-remote --dry-run
+& .venv/Scripts/python.exe scripts/seed_sample.py --dry-run
 
 # Thêm dữ liệu vào database development/test đã cấu hình.
-& .venv/Scripts/python.exe scripts/seed_sample.py --allow-remote
+& .venv/Scripts/python.exe scripts/seed_sample.py
 ```
 
-Với database localhost, bỏ `--allow-remote`. Lệnh dùng URL migration owner từ `.env`; không in credentials. Không chạy bộ pytest tạo/drop database trên Supabase.
+Lệnh dùng URL migration owner từ `.env` và chỉ hỗ trợ database kiểm thử riêng ở localhost. Không chạy bộ pytest tạo/drop database trên Supabase.
 
 Các dòng mẫu có mã `sample-*`, nhãn `[Mẫu]` hoặc liên kết đến tài khoản mẫu. Tài khoản mẫu dùng email miền `.invalid`, trạng thái `locked`, mật khẩu ngẫu nhiên bị loại bỏ; không cung cấp tài khoản đăng nhập demo. Phiên và challenge đã hết hạn/thu hồi, outbox đã đánh dấu xử lý để không phát sinh gửi thư. Vai trò editor chỉ gán cho ba tài khoản mẫu bị khóa.
 

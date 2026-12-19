@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { Linking, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../providers';
@@ -39,7 +39,7 @@ export function CollectionScreen() {
   const params = useLocalSearchParams<CollectionFilterParams>();
   const moderation = useResource<{ allowed: boolean }>('/v1/me/collection-moderation', true);
   const geo = useForegroundLocation();
-  const cards = useRef<ScrollView>(null);
+  const cards = useRef<ComponentRef<typeof ScrollView>>(null);
   const [search, setSearch] = useState(params.q ?? ''),
     [selected, setSelected] = useState<string[]>([]),
     [focused, setFocused] = useState<string | null>(null),
@@ -338,6 +338,7 @@ export function CollectionScreen() {
                       >
                         <MediaSlot
                           code={point.code}
+                          uri={point.imageUrl ?? undefined}
                           icon="location-outline"
                           style={{ width: 91, height: 78, borderRadius: 15 }}
                         />

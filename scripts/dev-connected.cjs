@@ -3,11 +3,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { isIPv4, createServer } = require('node:net');
-const { warmExpoBundles, waitExpoTunnel } = require('./expo-ready.cjs');
+const { apiReady, warmExpoBundles, waitExpoTunnel } = require('./expo-ready.cjs');
 const { startExpoProcess } = require('./expo-process.cjs');
 
 const root = path.resolve(__dirname, '..');
 const apiDirectory = path.join(root, 'apps/api');
+const expoDirectory = path.join(root, 'apps/mobile');
 const python = path.join(
   apiDirectory,
   process.platform === 'win32' ? '.venv/Scripts/python.exe' : '.venv/bin/python',
@@ -58,24 +59,63 @@ function start(command, args, cwd, env = process.env) {
   return child;
 }
 
-async function healthStatus(baseUrl = 'http://127.0.0.1:8000') {
+async function canReuseTunnelForWeb() {
+  const webUrl = 'http://localhost:8081';
   try {
-    const response = await fetch(`${baseUrl}/health/ready`, {
-      signal: AbortSignal.timeout(10_000),
+    const manifest = await fetch(webUrl, {
+      headers: { 'expo-platform': 'ios', accept: 'application/expo+json' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(5000),
     });
-    return response.status;
+    if (!manifest.ok) {
+      await manifest.body?.cancel();
+      return false;
+    }
+    const { extra } = await manifest.json();
+    const config = extra?.expoClient;
+    const projectDirectory = config?._internal?.projectRoot;
+    if (
+      config?.extra?.devApiProxy !== true ||
+      typeof projectDirectory !== 'string' ||
+      path.relative(expoDirectory, projectDirectory) !== '' ||
+      !(await apiReady())
+    ) {
+      return false;
+    }
+
+    // The connected tunnel runs the same loopback API that the local web client uses.
+    const web = await fetch(webUrl, {
+      headers: { accept: 'text/html' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(5000),
+    });
+    await web.body?.cancel();
+    return web.ok && web.headers.get('content-type')?.startsWith('text/html');
   } catch {
-    return null;
+    return false;
   }
 }
 
-async function ready(baseUrl = 'http://127.0.0.1:8000') {
-  return (await healthStatus(baseUrl)) === 200;
-}
+function printTunnelQr(origin) {
+  const expoUrl = origin.replace(/^https:/, 'exps:');
+  console.log(`Quét mã QR bằng Camera trên iPhone hoặc Expo Go trên Android.\n${expoUrl}`);
+  const render = String.raw`
+import sys
+import segno
 
-const notReady =
-  'API chưa ready. Kiểm tra kết nối, migration và role runtime. ' +
-  'Áp dụng migration bằng pnpm api:migrate (local) hoặc pnpm api:migrate --allow-remote (Supabase).';
+qr = segno.make_qr(sys.argv[1], error='m')
+# The compact renderer uses spaces for dark modules and blocks for light modules.
+sys.stdout.write('\x1b[97;40m')
+qr.terminal(out=sys.stdout, compact=True)
+sys.stdout.write('\x1b[0m')
+`;
+  const result = spawnSync(python, ['-X', 'utf8', '-c', render, expoUrl], {
+    cwd: apiDirectory,
+    stdio: 'inherit',
+    windowsHide: true,
+  });
+  if (result.status !== 0) console.warn('Không in được mã QR. Mở địa chỉ Expo Go ở trên.');
+}
 
 async function main() {
   if (native && !tunnel && (!lan || !isIPv4(lan))) {
@@ -94,6 +134,13 @@ async function main() {
     ),
   );
   if (active.some(Boolean)) {
+    if (!native && !process.argv.includes('--clear') && (await canReuseTunnelForWeb())) {
+      console.log('Bản web đã sẵn sàng tại http://localhost:8081. Phiên Expo Go tiếp tục chạy.');
+      const origin = await waitExpoTunnel(undefined, { timeoutMs: 5000 }).catch(() => null);
+      if (origin) printTunnelQr(origin);
+      else console.warn('Chưa lấy được địa chỉ HTTPS hiện tại của Expo Go.');
+      return;
+    }
     throw new Error(
       'Expo cổng 8081 đang chạy. Dùng QR hiện có hoặc dừng phiên cũ bằng Ctrl+C trước khi chạy lại.',
     );
@@ -109,9 +156,7 @@ async function main() {
     );
     probe.listen(8081, '0.0.0.0', () => probe.close(resolve));
   });
-  const status = await healthStatus();
-  if (status === 503) throw new Error(notReady);
-  if (status !== 200) {
+  if (!(await apiReady())) {
     // Start only this workspace's existing portable development cluster, if configured for it.
     const database = spawnSync(
       python,
@@ -122,7 +167,6 @@ from pathlib import Path
 import subprocess
 from sqlalchemy.engine import make_url
 from bluesteps_api.config import Settings
-from bluesteps_api.db import make_engine
 settings = Settings()
 url = make_url(settings.database_url.get_secret_value())
 root = Path.cwd().parents[1]
@@ -131,18 +175,13 @@ data = root / '.backend-tools/pgdata'
 if url.host in ('localhost','127.0.0.1') and url.port == 55432 and binary.exists() and data.exists():
     if subprocess.run([str(binary),'-D',str(data),'status'],capture_output=True).returncode != 0:
         subprocess.run([str(binary),'-D',str(data),'-l',str(root / '.backend-tools/postgres.log'),'-o','-h 127.0.0.1 -p 55432','-w','start'],check=True)
-try:
-    engine = make_engine(settings)
-    with engine.connect() as connection:
-        connection.exec_driver_sql('select 1')
-    engine.dispose()
-except Exception:
-    raise SystemExit('Database chưa kết nối được. Kiểm tra PostgreSQL và cấu hình backend .env.')
 `,
       ],
       { cwd: apiDirectory, stdio: 'inherit', windowsHide: true },
     );
-    if (database.status !== 0) throw new Error('Không khởi động API vì database chưa sẵn sàng.');
+    if (database.status !== 0) throw new Error('Kiểm tra cấu hình apps/api/.env và PostgreSQL local.');
+    // Use the API pool for the first database connection and retain it for app requests.
+    console.log('Đang khởi động API và kiểm tra kết nối PostgreSQL…');
     start(
       python,
       [
@@ -159,15 +198,15 @@ except Exception:
     );
     let connected = false;
     for (let attempt = 0; attempt < 30; attempt++) {
-      if (await ready()) {
+      if (await apiReady()) {
         connected = true;
         break;
       }
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
-    if (!connected) throw new Error(notReady);
+    if (!connected) throw new Error('API chưa lắng nghe trên cổng 8000. Kiểm tra log Uvicorn.');
   }
-  if (native && !tunnel && !(await ready(apiUrl))) {
+  if (native && !tunnel && !(await apiReady(apiUrl))) {
     throw new Error(
       'API cổng 8000 đang chỉ mở localhost hoặc LAN bị chặn. Dừng phiên pnpm dev:connected cũ rồi chạy lại pnpm go:connected.',
     );
@@ -184,7 +223,6 @@ except Exception:
     '--port',
     '8081',
   ];
-  const expoDirectory = path.join(root, 'apps/mobile');
   const expoEnv = {
     ...process.env,
     EXPO_PUBLIC_API_URL: tunnel ? '' : apiUrl,
@@ -210,9 +248,15 @@ except Exception:
     tunnel
       ? `Expo Go tunnel (${tunnelProvider}): dùng URL/QR mới do Expo in bên dưới. Bundle và API dùng chung tunnel; iPhone cần đăng nhập cùng tài khoản Expo với CLI.`
       : native
-        ? `Expo Go: exp://${lan}:8081 — Quét QR trong terminal bằng điện thoại cùng Wi-Fi.\nAPI điện thoại: ${apiUrl}/health/ready\nKiểm tra LAN trên điện thoại: http://${lan}:8081/status — cần hiện packager-status:running. Nếu không tải được, dừng phiên này rồi chạy pnpm go:tunnel:connected.`
+        ? `Expo Go: exp://${lan}:8081 — Kết nối điện thoại cùng Wi-Fi.\nAPI điện thoại: ${apiUrl}/health/ready\nKiểm tra LAN trên điện thoại: http://${lan}:8081/status — cần hiện packager-status:running. Nếu không tải được, dừng phiên này rồi chạy pnpm go:tunnel:connected.`
         : 'Frontend development: http://localhost:8081 — Ctrl+C để dừng các process của lệnh này.',
   );
+  if (native && !tunnel) {
+    console.log('Đang chuẩn bị bundle Android/iOS; chờ thông báo sẵn sàng rồi mở Expo Go.');
+    await warmExpoBundles();
+    console.log(`Expo Go LAN ${lan}:8081 và bundle Android/iOS đã sẵn sàng.`);
+    console.log(`Mở bằng trình duyệt điện thoại cùng Wi-Fi: http://${lan}:8081/__bluesteps_go`);
+  }
   if (tunnel) {
     console.log(
       'Đang chờ tunnel rồi chuẩn bị bundle Android/iOS; chờ thông báo sẵn sàng rồi quét QR.',
@@ -236,6 +280,7 @@ except Exception:
     const origin = await Promise.race([prepare(), expoProcess.startupFailure]);
     expoProcess.markReady();
     console.log(`Tunnel ${origin} và bundle Android/iOS đã sẵn sàng. Quét QR mới bằng Expo Go.`);
+    printTunnelQr(origin);
   }
 }
 main().catch((error) => {

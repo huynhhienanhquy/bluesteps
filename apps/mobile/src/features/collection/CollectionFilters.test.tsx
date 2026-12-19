@@ -1,4 +1,4 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import { palettes } from '@bluesteps/design-tokens';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useApp } from '../../providers';
@@ -8,6 +8,10 @@ import { CollectionFiltersScreen, collectionFilterQuery } from './CollectionFilt
 jest.mock('../../providers', () => ({ useApp: jest.fn() }));
 jest.mock('../../services/queries', () => ({ usePages: jest.fn() }));
 jest.mock('../../services/foreground-location', () => ({ useForegroundLocation: jest.fn() }));
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
 jest.mock('expo-router', () => ({
   router: { canGoBack: () => false, replace: jest.fn() },
   useLocalSearchParams: jest.fn(),
@@ -35,7 +39,7 @@ test('radius requires an explicit location fix, then applies all operational fil
   const user = userEvent.setup();
   await render(<CollectionFiltersScreen />);
   await user.press(screen.getByRole('button', { name: '3 km' }));
-  expect(screen.getByRole('button', { name: 'Áp dụng bộ lọc' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /^Áp dụng/ })).toBeDisabled();
   await user.press(screen.getByRole('button', { name: 'Dùng vị trí hiện tại' }));
   expect(locate).toHaveBeenCalledTimes(1);
   jest.mocked(useForegroundLocation).mockReturnValue({
@@ -45,14 +49,17 @@ test('radius requires an explicit location fix, then applies all operational fil
     locate,
   } as unknown as ReturnType<typeof useForegroundLocation>);
   await screen.rerender(<CollectionFiltersScreen />);
-  for (const name of ['Đang mở cửa', 'Mở 24 giờ', 'Chỉ hiện điểm còn chỗ', 'Có nhân viên hỗ trợ'])
-    await user.press(screen.getByRole('button', { name }));
-  await user.press(screen.getByRole('button', { name: 'Áp dụng bộ lọc' }));
+  await user.press(screen.getByRole('button', { name: 'Đang mở cửa' }));
+  await user.press(screen.getByRole('button', { name: 'Mở 24 giờ' }));
+  for (const name of ['Chỉ hiện điểm còn chỗ', 'Có nhân viên hỗ trợ']) {
+    await fireEvent(screen.getByRole('switch', { name }), 'valueChange', true);
+  }
+  await user.press(screen.getByRole('button', { name: /^Áp dụng/ }));
   expect(router.replace).toHaveBeenCalledWith({
     pathname: '/collection',
     params: expect.objectContaining({
       radius: '3',
-      onlyOpen: '1',
+      onlyOpen: '',
       open24h: '1',
       available: '1',
       staffed: '1',

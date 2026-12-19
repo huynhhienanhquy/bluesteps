@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { AppState, Pressable, ScrollView, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Artwork, DesignLink } from '../../design-system/DesignScreen';
@@ -26,7 +26,7 @@ export function CalendarScreen() {
 
 function CalendarBody() {
   const { colors, status } = useApp();
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const bodyY = useRef(0);
   const dayY = useRef(0);
   const [now, setNow] = useState(Date.now);

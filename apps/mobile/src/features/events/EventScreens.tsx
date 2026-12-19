@@ -382,7 +382,11 @@ function EventCard({ event, saved }: { event: Schemas['GreenEvent']; saved: bool
         })}
       </Label>
       <Label family="inter" size={12} color="#677C8C" style={{ lineHeight: 16 }}>
-        {event.reservedCount} người tham gia · Còn {event.available} chỗ
+        {event.details.registrationMode === 'external'
+          ? typeof event.details.organizer === 'string'
+            ? event.details.organizer
+            : 'Xem thông tin từ ban tổ chức'
+          : `${event.reservedCount} người tham gia · Còn ${event.available} chỗ`}
       </Label>
       <CommandError error={favorite.error} />
       {favorite.query.isError ? (

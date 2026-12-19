@@ -9,7 +9,8 @@ def text_search(query: str, columns: Sequence[str]) -> tuple[str, dict[str, str]
     ).replace("đ", "d")
     literal = folded.replace("#", "##").replace("%", "#%").replace("_", "#_")
     condition = " or ".join(
-        f"translate(regexp_replace(normalize(lower(coalesce({column},'')),NFD),:search_marks,'','g'),'đ','d') like :search_pattern escape '#'"
+        f"translate(regexp_replace(normalize(lower(coalesce({column},'')),NFD),:search_marks,'','g'),'đ','d')"
+        " like :search_pattern escape '#'"
         for column in columns
     )
     return f"({condition})", {"search_marks": "[\u0300-\u036f]", "search_pattern": f"%{literal}%"}

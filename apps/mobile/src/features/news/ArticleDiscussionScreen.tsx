@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -30,7 +30,7 @@ function ArticleDiscussion({ id }: { id?: string }) {
   const { write, resume } = useLocalSearchParams<{ write?: string; resume?: string }>();
   const articleParams = id ? { id, resume: resume === '1' ? '1' : undefined } : undefined;
   const insets = useSafeAreaInsets();
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const article = useResource<Schemas['Article']>(`/v1/articles/${id}`, false, !!id);
   const [writing, setWriting] = useState(false);
   const [keyboard, setKeyboard] = useState(false);

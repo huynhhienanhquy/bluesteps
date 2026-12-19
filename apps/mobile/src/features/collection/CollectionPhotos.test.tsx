@@ -65,6 +65,7 @@ test('failed upload can be retried with the same identity without selecting the 
   const user = userEvent.setup();
   await render(<Form />);
   await user.press(screen.getByRole('button', { name: 'Thêm ảnh địa điểm' }));
+  await user.press(screen.getByRole('button', { name: 'Chọn từ thư viện' }));
   await waitFor(() => expect(screen.getByText('Mất kết nối')).toBeVisible());
   expect(screen.queryByRole('button', { name: 'Bỏ ảnh 1' })).toBeNull();
   await user.press(screen.getByRole('button', { name: 'Thử tải ảnh lại' }));
@@ -90,6 +91,7 @@ test('leaving a form aborts upload and ignores a result delivered after unmount'
     <CollectionPhotos photos={[]} onChange={change} onBusy={busy} />,
   );
   await user.press(screen.getByRole('button', { name: 'Thêm ảnh địa điểm' }));
+  await user.press(screen.getByRole('button', { name: 'Chọn từ thư viện' }));
   await waitFor(() => expect(uploadPostMedia).toHaveBeenCalledTimes(1));
   const signal = jest.mocked(uploadPostMedia).mock.calls[0]![2];
   await unmount();

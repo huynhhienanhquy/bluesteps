@@ -102,6 +102,22 @@ def test_cancel_releases_capacity_and_invalidates_the_old_ticket(
         )
 
 
+def test_external_event_keeps_registration_with_the_organizer(
+    client: TestClient, owner: Engine, users: dict[str, Any]
+) -> None:
+    id = event(owner)
+    with owner.begin() as db:
+        db.execute(
+            text("update app_private.events set details=details || cast(:details as jsonb) where id=:id"),
+            {"id": id, "details": json.dumps({"registrationMode": "external"})},
+        )
+    response = register(client, id, users["alice"])
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "EVENT_EXTERNAL_REGISTRATION"
+    assert client.get(f"/v1/events/{id}").json()["reservedCount"] == 0
+    assert client.get(f"/v1/events/{id}/ticket", headers=users["alice"]["headers"]).status_code == 404
+
+
 def test_check_in_requires_organizer_and_feedback_requires_attendance_and_end(
     client: TestClient, owner: Engine, users: dict[str, Any]
 ) -> None:

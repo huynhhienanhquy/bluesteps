@@ -1,5 +1,24 @@
-import * as Notifications from 'expo-notifications';
-import { AndroidImportance, IosAuthorizationStatus } from 'expo-notifications';
+// Load only local notification APIs. The SDK barrel initializes remote push in Expo Go.
+import { cancelScheduledNotificationAsync } from 'expo-notifications/build/cancelScheduledNotificationAsync';
+import { getAllScheduledNotificationsAsync } from 'expo-notifications/build/getAllScheduledNotificationsAsync';
+import { AndroidImportance } from 'expo-notifications/build/NotificationChannelManager.types';
+import {
+  getPermissionsAsync,
+  requestPermissionsAsync,
+} from 'expo-notifications/build/NotificationPermissions';
+import { IosAuthorizationStatus } from 'expo-notifications/build/NotificationPermissions.types';
+import {
+  addNotificationResponseReceivedListener,
+  clearLastNotificationResponseAsync,
+  getLastNotificationResponse,
+} from 'expo-notifications/build/NotificationsEmitter';
+import { setNotificationHandler } from 'expo-notifications/build/NotificationsHandler';
+import {
+  SchedulableTriggerInputTypes,
+  type NotificationResponse,
+} from 'expo-notifications/build/Notifications.types';
+import { scheduleNotificationAsync } from 'expo-notifications/build/scheduleNotificationAsync';
+import { setNotificationChannelAsync } from 'expo-notifications/build/setNotificationChannelAsync';
 import { Platform } from 'react-native';
 import { notificationTarget } from './notification-target';
 
@@ -12,7 +31,7 @@ export type DeviceReminder = {
   sound: boolean;
 };
 
-Notifications.setNotificationHandler({
+setNotificationHandler({
   handleNotification: async (notification) => ({
     shouldShowBanner: true,
     shouldShowList: true,
@@ -23,20 +42,20 @@ Notifications.setNotificationHandler({
 
 export async function notificationPermission(request = false): Promise<boolean> {
   if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('bluesteps-reminders', {
+    await setNotificationChannelAsync('bluesteps-reminders', {
       name: 'Nhắc lịch BlueSteps',
       importance: AndroidImportance.DEFAULT,
     });
-    await Notifications.setNotificationChannelAsync('bluesteps-reminders-silent', {
+    await setNotificationChannelAsync('bluesteps-reminders-silent', {
       name: 'Nhắc lịch BlueSteps (im lặng)',
       importance: AndroidImportance.DEFAULT,
       sound: null,
       enableVibrate: false,
     });
   }
-  let permission = await Notifications.getPermissionsAsync();
+  let permission = await getPermissionsAsync();
   if (request && !permission.granted && permission.canAskAgain)
-    permission = await Notifications.requestPermissionsAsync();
+    permission = await requestPermissionsAsync();
   return permission.granted || permission.ios?.status === IosAuthorizationStatus.PROVISIONAL;
 }
 
@@ -48,17 +67,17 @@ export function syncDeviceReminders(userId: string | null, reminders: DeviceRemi
     .catch(() => {})
     .then(async () => {
       if (requested !== revision) return;
-      const existing = await Notifications.getAllScheduledNotificationsAsync();
+      const existing = await getAllScheduledNotificationsAsync();
       for (const item of existing) {
         if (item.identifier.startsWith('bluesteps:'))
-          await Notifications.cancelScheduledNotificationAsync(item.identifier);
+          await cancelScheduledNotificationAsync(item.identifier);
       }
       if (!userId || !(await notificationPermission()) || requested !== revision) return;
       for (const reminder of reminders.slice(0, 47)) {
         if (requested !== revision) break;
         const date = new Date(reminder.scheduledFor);
         if (date.getTime() <= Date.now()) continue;
-        await Notifications.scheduleNotificationAsync({
+        await scheduleNotificationAsync({
           identifier: `bluesteps:${userId}:${reminder.id}`,
           content: {
             title: reminder.title,
@@ -67,7 +86,7 @@ export function syncDeviceReminders(userId: string | null, reminders: DeviceRemi
             data: { url: reminder.targetPath, userId },
           },
           trigger: {
-            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            type: SchedulableTriggerInputTypes.DATE,
             date,
             channelId: reminder.sound ? 'bluesteps-reminders' : 'bluesteps-reminders-silent',
           },
@@ -79,7 +98,7 @@ export function syncDeviceReminders(userId: string | null, reminders: DeviceRemi
 
 const openedResponses = new Set<string>();
 export function subscribeNotificationOpen(userId: string, open: (path: string) => void) {
-  const handle = (response: Notifications.NotificationResponse | null) => {
+  const handle = (response: NotificationResponse | null) => {
     const data = response?.notification.request.content.data;
     const path = notificationTarget(data?.url);
     if (response && data?.userId === userId && path) {
@@ -88,10 +107,10 @@ export function subscribeNotificationOpen(userId: string, open: (path: string) =
       openedResponses.add(key);
       if (openedResponses.size > 64) openedResponses.delete(openedResponses.values().next().value!);
       open(path);
-      void Notifications.clearLastNotificationResponseAsync().catch(() => {});
+      void clearLastNotificationResponseAsync().catch(() => {});
     }
   };
-  handle(Notifications.getLastNotificationResponse());
-  const listener = Notifications.addNotificationResponseReceivedListener(handle);
+  handle(getLastNotificationResponse());
+  const listener = addNotificationResponseReceivedListener(handle);
   return () => listener.remove();
 }

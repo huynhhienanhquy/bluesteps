@@ -15,13 +15,15 @@ def make_engine(settings: Settings) -> Engine:
     # Set UTC in the connection startup packet rather than paying a database
     # round trip on every request. Preserve other configured libpq options.
     options = " ".join((*url.normalized_query.get("options", ()), "-c timezone=UTC"))
+    # The first TLS handshake through a remote pooler can take several seconds.
+    remote_dev = settings.environment == "development" and url.host not in (None, "localhost", "127.0.0.1", "::1")
     return create_engine(
         url,
         pool_pre_ping=True,
         pool_size=settings.pool_size,
         max_overflow=0,
         hide_parameters=True,
-        connect_args={"prepare_threshold": None, "connect_timeout": 5, "options": options},
+        connect_args={"prepare_threshold": None, "connect_timeout": 15 if remote_dev else 5, "options": options},
     )
 
 

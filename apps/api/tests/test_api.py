@@ -31,8 +31,15 @@ def email_code(owner: Engine, settings: Settings, id: str) -> str:
 
 @pytest.mark.parametrize("environment", ["test", "development"])
 def test_registration_verification_and_password_reset(
-    client: TestClient, owner: Engine, settings: Settings, tmp_path: Any, environment: str
+    client: TestClient,
+    owner: Engine,
+    settings: Settings,
+    tmp_path: Any,
+    environment: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    codes = iter((728315, 609284, 385702))
+    monkeypatch.setattr("bluesteps_api.auth.secrets.randbelow", lambda _bound: next(codes))
     client.app.state.settings = client.app.state.settings.model_copy(
         update={
             "environment": environment,
@@ -52,8 +59,7 @@ def test_registration_verification_and_password_reset(
         == 401
     )
     code = email_code(owner, settings, challenge_id)
-    if environment == "development":
-        assert code == "123456"
+    assert code == "728315"
     wrong = "000000" if code != "000000" else "111111"
     assert (
         client.post("/v1/auth/email-verification/verify", json={"challengeId": challenge_id, "code": wrong}).status_code
@@ -70,8 +76,7 @@ def test_registration_verification_and_password_reset(
     )
     challenge_id = resent.json()["challengeId"]
     code = email_code(owner, settings, challenge_id)
-    if environment == "development":
-        assert code == "123456"
+    assert code == "609284"
     verify = client.post("/v1/auth/email-verification/verify", json={"challengeId": challenge_id, "code": code})
     assert verify.status_code == 204, verify.text
     assert (
@@ -90,8 +95,7 @@ def test_registration_verification_and_password_reset(
     assert reset.status_code == 202, reset.text
     reset_id = reset.json()["challengeId"]
     reset_code = email_code(owner, settings, reset_id)
-    if environment == "development":
-        assert reset_code == "123456"
+    assert reset_code == "385702"
     # A reset code cannot verify an email challenge, even if both code strings match.
     assert (
         client.post(
@@ -145,8 +149,6 @@ def test_register_again_resumes_pending_verification(
     retry_id = retry.json()["challengeId"]
     assert retry_id != first_id
     code = email_code(owner, settings, retry_id)
-    if environment == "development":
-        assert code == "123456"
     assert (
         client.post("/v1/auth/email-verification/verify", json={"challengeId": retry_id, "code": code}).status_code
         == 204

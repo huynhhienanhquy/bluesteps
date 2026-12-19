@@ -89,12 +89,48 @@ def export_openapi(path: Path) -> None:
     print(f"Exported {len(schema['paths'])} paths")
 
 
+def publish_catalog(url: str, *, allow_remote: bool = False, dry_run: bool = False, with_posts: bool = False) -> None:
+    parsed = make_url(url)
+    if parsed.get_backend_name() != "postgresql":
+        raise ValueError("Catalog publication requires PostgreSQL")
+    if parsed.host not in ("localhost", "127.0.0.1", "::1") and not allow_remote:
+        raise ValueError("Remote catalog publication requires --allow-remote")
+    content = (ROOT / "apps/api/content/verified-catalog.sql").read_text(encoding="utf-8")
+    engine = create_engine(url, hide_parameters=True, connect_args={"prepare_threshold": None, "connect_timeout": 10})
+    try:
+        with engine.connect() as connection, connection.begin() as transaction:
+            connection.exec_driver_sql("set local lock_timeout='10s'")
+            connection.exec_driver_sql("set local statement_timeout='45s'")
+            connection.exec_driver_sql(content, execution_options={"no_parameters": True})
+            for table in ("articles", "events", "collection_points"):
+                covers = ROOT / "apps/api/content/covers" / table
+                for image in sorted(covers.glob("*.jpg")):
+                    connection.execute(
+                        text(f"""update app_private.{table} set cover_jpeg=:jpeg
+                            where code=:code and published and not synthetic and cover_jpeg is null"""),
+                        {"code": image.stem, "jpeg": image.read_bytes()},
+                    )
+            if with_posts:
+                from .editorial_posts import publish_posts
+
+                publish_posts(connection, ROOT / "apps/api/content/covers/posts")
+            if dry_run:
+                transaction.rollback()
+    finally:
+        engine.dispose()
+    print("Verified catalog validated (rolled back)." if dry_run else "Verified catalog published.")
+
+
 def main() -> None:
     load_dotenv(override=False)
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     migration = commands.add_parser("migrate")
     migration.add_argument("--allow-remote", action="store_true")
+    catalog = commands.add_parser("publish-catalog")
+    catalog.add_argument("--allow-remote", action="store_true")
+    catalog.add_argument("--dry-run", action="store_true")
+    catalog.add_argument("--with-posts", action="store_true", help="Include illustrated Da Nang community posts")
     env = commands.add_parser("init-local-env")
     env.add_argument("--output", type=Path, default=Path(".env"))
     export = commands.add_parser("export-openapi")
@@ -104,6 +140,13 @@ def main() -> None:
     args = parser.parse_args()
     if args.command == "migrate":
         migrate(os.environ["BLUESTEPS_MIGRATION_DATABASE_URL"], allow_remote=args.allow_remote)
+    elif args.command == "publish-catalog":
+        publish_catalog(
+            os.environ["BLUESTEPS_MIGRATION_DATABASE_URL"],
+            allow_remote=args.allow_remote,
+            dry_run=args.dry_run,
+            with_posts=args.with_posts,
+        )
     elif args.command == "init-local-env":
         generate_local_env(args.output)
     elif args.command == "export-openapi":

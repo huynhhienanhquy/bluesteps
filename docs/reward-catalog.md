@@ -1,5 +1,7 @@
 # Bổ sung danh mục phần thưởng
 
+Tài liệu ghi lại fixture quà đã dùng để kiểm thử. Xem [trạng thái danh mục hiện tại](verified-data.md).
+
 Ngày 03/11/2026, đã thêm 9 quà minh họa vào database Supabase development theo yêu cầu:
 
 | Nhóm | Quà | Điểm |
@@ -21,11 +23,11 @@ Script chỉ thêm vào `rewards` và `reward_inventory`. Chạy lại giữ ngu
 Từ `apps/api`:
 
 ```powershell
-& .venv/Scripts/python.exe scripts/seed_reward_catalog.py --allow-remote --dry-run
-& .venv/Scripts/python.exe scripts/seed_reward_catalog.py --allow-remote
+& .venv/Scripts/python.exe scripts/seed_reward_catalog.py --dry-run
+& .venv/Scripts/python.exe scripts/seed_reward_catalog.py
 ```
 
-Bỏ `--allow-remote` khi dùng localhost. Cấu hình được đọc từ `.env` backend, không đưa credentials vào frontend.
+Lệnh chỉ chạy trên database kiểm thử riêng ở localhost và đọc cấu hình từ `.env`.
 
 Kiểm chứng:
 

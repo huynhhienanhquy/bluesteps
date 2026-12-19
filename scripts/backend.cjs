@@ -34,6 +34,7 @@ const commands = {
   ],
   worker: ['-m', 'bluesteps_api.worker'],
   migrate: ['-m', 'bluesteps_api.cli', 'migrate', ...process.argv.slice(3)],
+  catalog: ['-m', 'bluesteps_api.cli', 'publish-catalog', ...process.argv.slice(3)],
   schema: ['-m', 'bluesteps_api.cli', 'export-openapi'],
   test: ['-m', 'pytest', ...process.argv.slice(3)],
 };
@@ -56,6 +57,6 @@ if (command === 'check') {
     process.exit(1);
   });
 } else {
-  console.error('Choose: dev, lan, worker, migrate, schema, test, check');
+  console.error('Choose: dev, lan, worker, migrate, catalog, schema, test, check');
   process.exit(1);
 }

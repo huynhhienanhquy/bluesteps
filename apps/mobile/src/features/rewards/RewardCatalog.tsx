@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Artwork, DesignLink } from '../../design-system/DesignScreen';
@@ -25,7 +25,7 @@ const rewardCategories = Object.keys(categoryLabels) as Category[];
 
 export function RewardCatalog() {
   const { colors, status, dark, user } = useApp();
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const catalogOffset = useRef(0);
   const { width } = useWindowDimensions();
   const wallet = useResource<Schemas['Wallet']>('/v1/me/wallet', true);
@@ -186,7 +186,7 @@ export function RewardCatalog() {
                     </Label>
                   </View>
                   <Label family="inter" size={10} color={colors.muted} style={{ lineHeight: 14 }}>
-                    Còn {item.available}
+                    {item.synthetic ? 'Quà mẫu · Chỉ xem' : `Còn ${item.available}`}
                   </Label>
                 </Pressable>
                 {(item.redemptionEnabled && item.available > 0) ||

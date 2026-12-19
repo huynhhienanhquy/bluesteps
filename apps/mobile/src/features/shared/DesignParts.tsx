@@ -15,6 +15,7 @@ import { useApp } from '../../providers';
 import { rewardNavigationArtwork } from '../../design-system/reward-artwork';
 import { eventDetailNavigationArtwork } from '../../design-system/event-flow-artwork';
 import { catalogMedia, hasCatalogMedia } from '../../design-system/catalog-media';
+import { apiBaseUrl } from '../../services/api';
 
 export function CurvedNavigation({
   selected = null,
@@ -445,9 +446,13 @@ export function MediaSlot({
 }) {
   const [failed, setFailed] = useState<string | null>(null);
   const { colors } = useApp();
-  const identity = uri ?? code;
+  const identity = uri?.startsWith('/v1/covers/') ? apiBaseUrl() + uri : (uri ?? code);
   const source =
-    identity && hasCatalogMedia(identity) ? catalogMedia[identity] : uri ? { uri } : undefined;
+    identity && hasCatalogMedia(identity)
+      ? catalogMedia[identity]
+      : uri
+        ? { uri: identity }
+        : undefined;
   return (
     <View
       style={[

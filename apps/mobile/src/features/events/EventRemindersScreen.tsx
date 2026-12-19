@@ -84,18 +84,16 @@ function ReminderForm() {
     appliedRequested.current = true;
     const requestedIds =
       requested?.split(',').filter((id) => available.some((event) => event.id === id)) ?? [];
-    if (requestedIds.some((id) => !saved.eventIds.includes(id))) {
+    const savedIds = saved.eventIds ?? [];
+    if (requestedIds.some((id) => !savedIds.includes(id))) {
       setBase((current) => current ?? saved);
-      if (new Set([...saved.eventIds, ...requestedIds]).size > 100)
+      if (new Set([...savedIds, ...requestedIds]).size > 100)
         setValidation(
           'Chỉ chọn tối đa 100 hoạt động. Bỏ chọn một hoạt động trước khi thêm hoạt động từ vé.',
         );
       setDraft((current) => ({
         ...current,
-        eventIds: [...new Set([...(current.eventIds ?? saved.eventIds), ...requestedIds])].slice(
-          0,
-          100,
-        ),
+        eventIds: [...new Set([...(current.eventIds ?? savedIds), ...requestedIds])].slice(0, 100),
       }));
     }
   }, [query.data, events.data, requested]);

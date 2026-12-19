@@ -1,4 +1,4 @@
-import type { ComponentProps, PropsWithChildren, ReactNode, Ref } from 'react';
+import type { ComponentProps, ComponentRef, PropsWithChildren, ReactNode, Ref } from 'react';
 import { ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,7 +22,7 @@ export function ArticleReadPage({
 }: PropsWithChildren<{
   article?: Schemas['Article'];
   action?: ReactNode;
-  scrollRef?: Ref<ScrollView>;
+  scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
   onLayout?: ComponentProps<typeof ScrollView>['onLayout'];
   onScroll?: ComponentProps<typeof ScrollView>['onScroll'];
   onContentSizeChange?: ComponentProps<typeof ScrollView>['onContentSizeChange'];

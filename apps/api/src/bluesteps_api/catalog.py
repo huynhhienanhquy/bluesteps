@@ -5,17 +5,20 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy.orm import Session
 
 from .common import not_found, page, wire
 from .db import db_session, one, rows
 from .errors import APIError
 from .schemas import Article, CollectionPoint, EventFilterOptions, GreenEvent, Page, PointComparison, Reward, WasteItem
+from .security import Actor, optional_actor
 from .text_search import text_search
+from .waste_inference import model_assets_available
 
 router = APIRouter(prefix="/v1", tags=["catalog"])
 DB = Annotated[Session, Depends(db_session, scope="function")]
+OptionalUser = Annotated[Actor | None, Depends(optional_actor)]
 Limit = Annotated[int, Query(ge=1, le=100)]
 Cursor = Annotated[str | None, Query(max_length=1000)]
 
@@ -27,6 +30,7 @@ WASTE_SELECT = """select w.id,w.code,w.name,w.icon,w.steps,w.sources,w.revision,
 POINT_OPEN_STATE = """case when p.status_expires_at>now() and p.capacity_state='closed'
   then false else app_private.point_open_at(p.id,now()) end"""
 POINT_SELECT = f"""select p.id,p.code,p.name,p.address,p.area,p.latitude,p.longitude,p.hours,
+  case when p.cover_jpeg is not null then '/v1/covers/points/'||p.id end as image_url,
   p.entrance_label,p.handover_instructions,p.contact_phone,p.website_url,
   p.timezone,p.version,p.synthetic,p.created_at,
   coalesce((select jsonb_agg(jsonb_build_object('id',m.id,'name',m.name))
@@ -45,15 +49,43 @@ POINT_SELECT = f"""select p.id,p.code,p.name,p.address,p.area,p.latitude,p.longi
   ) reviews on true
   where p.published and not p.synthetic"""
 EVENT_SELECT = """select id,code,title,description,location,topic,starts_at,ends_at,timezone,
-  capacity,reserved_count,capacity-reserved_count as available,details,version,synthetic,created_at
+  capacity,reserved_count,capacity-reserved_count as available,
+  case when cover_jpeg is not null then details || jsonb_build_object('imageUrl','/v1/covers/events/'||id)
+    else details end as details,version,synthetic,created_at
   from app_private.events where published and not synthetic"""
 ARTICLE_SELECT = """select id,code,title,summary,topic,blocks,sources,synthetic,created_at
+  ,case when cover_jpeg is not null then '/v1/covers/articles/'||id end as image_url
   from app_private.articles where published and not synthetic"""
 REWARD_SELECT = """select r.id,r.code,r.name,r.description,r.category,r.cost_points::text,
   r.version,r.synthetic,r.created_at,coalesce(i.on_hand-i.reserved,0) as available,
-  coalesce((select enabled from app_private.reward_program where id),false) as redemption_enabled
+  (not r.synthetic and coalesce((select enabled from app_private.reward_program where id),false)) as redemption_enabled
   from app_private.rewards r
-  left join app_private.reward_inventory i on i.reward_id=r.id where r.state='published' and not r.synthetic"""
+  left join app_private.reward_inventory i on i.reward_id=r.id
+  where ((r.state='published' and not r.synthetic)
+    or (r.synthetic and r.state='retired' and r.preview_user_id=cast(:viewer as uuid)))"""
+
+
+@router.get(
+    "/covers/{kind}/{id}",
+    response_class=Response,
+    operation_id="catalog_cover",
+    responses={200: {"content": {"image/jpeg": {}}}},
+)
+def catalog_cover(kind: Literal["articles", "events", "points"], id: UUID, db: DB) -> Response:
+    table = {"articles": "articles", "events": "events", "points": "collection_points"}[kind]
+    row = one(
+        db,
+        f"""select cover_jpeg from app_private.{table}
+        where id=:id and published and not synthetic and cover_jpeg is not null""",
+        id=id,
+    )
+    if not row:
+        raise not_found()
+    return Response(
+        bytes(row["cover_jpeg"]),
+        media_type="image/jpeg",
+        headers={"Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff"},
+    )
 
 
 @router.get("/bootstrap", operation_id="bootstrap")
@@ -64,12 +96,12 @@ def bootstrap(request: Request) -> dict[str, Any]:
         "termsVersion": settings.terms_version,
         "identity": "python",
         "features": {
-            "recognition": False,
-            "fixedScanResult": True,
+            "recognition": model_assets_available(settings.scan_model_directory),
+            "fixedScanResult": False,
             "redemption": True,
             "dailyClaims": True,
             "eventRegistration": True,
-            "routingProvider": False,
+            "routingProvider": bool(settings.resolved_routing_url()),
             "assistant": bool(settings.openai_api_key.get_secret_value()),
             "push": False,
             "friendsVisibility": True,
@@ -355,7 +387,7 @@ def articles(
     cursor: Cursor = None,
     limit: Limit = 20,
 ) -> dict[str, Any]:
-    condition, search = text_search(q[:200], ("title", "summary"))
+    condition, search = text_search(q[:200], ("title", "summary", "topic"))
     return page(
         db,
         f"articles:{q[:200]}:{topic}:{days}",
@@ -380,6 +412,7 @@ def article_get(id: UUID, db: DB) -> Any:
 @router.get("/rewards", response_model=Page[Reward], operation_id="rewards_list")
 def rewards(
     db: DB,
+    actor: OptionalUser,
     category: Literal["recycled", "voucher", "entertainment", "other"] | None = None,
     cursor: Cursor = None,
     limit: Limit = 20,
@@ -392,12 +425,13 @@ def rewards(
     }
     scope = "rewards" if category is None else f"rewards:{category}"
     condition = conditions[category] if category else ""
-    return page(db, scope, REWARD_SELECT + condition, {}, cursor=cursor, limit=limit)
+    viewer = actor.user_id if actor else None
+    return page(db, scope, REWARD_SELECT + condition, {"viewer": viewer}, cursor=cursor, limit=limit)
 
 
 @router.get("/rewards/{id}", response_model=Reward, operation_id="reward_get")
-def reward_get(id: UUID, db: DB) -> Any:
-    result = one(db, REWARD_SELECT + " and r.id=:id", id=id)
+def reward_get(id: UUID, db: DB, actor: OptionalUser) -> Any:
+    result = one(db, REWARD_SELECT + " and r.id=:id", id=id, viewer=actor.user_id if actor else None)
     if not result:
         raise not_found()
     return wire(result)

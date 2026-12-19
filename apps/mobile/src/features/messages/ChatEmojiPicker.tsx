@@ -196,9 +196,11 @@ export function ChatEmojiPicker({
     gcTime: Infinity,
   });
   const [category, setCategory] = useState('recent');
-  const selected = categories.find((item) => item.id === category) ?? categories[0];
+  const selected = categories.find((item) => item.id === category);
   const emojis =
-    category === 'recent' ? [...new Set([...recent, ...defaults])].slice(0, 20) : selected.emojis;
+    category === 'recent'
+      ? [...new Set([...recent, ...defaults])].slice(0, 20)
+      : (selected?.emojis ?? []);
   return (
     <View
       style={{

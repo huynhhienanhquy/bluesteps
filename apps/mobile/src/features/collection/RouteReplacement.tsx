@@ -98,7 +98,7 @@ export function RouteReplacement({ id, stopId }: { id: string; stopId: string })
               (other) =>
                 other.id !== stopId &&
                 other.status !== 'self_reported' &&
-                other.materials.some((accepted) => accepted.id === material.id),
+                other.materials?.some((accepted) => accepted.id === material.id),
             ),
         )
       : [];

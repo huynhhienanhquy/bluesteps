@@ -225,7 +225,7 @@ function GameSession({ userId }: { userId?: string }) {
           setConfirmExit(true);
           return true;
         }
-        setStage(stage === 'sort' || stage === 'result' ? (roomId ? 'rooms' : 'lobby') : 'catalog');
+        setStage(stage === 'result' ? (roomId ? 'rooms' : 'lobby') : 'catalog');
         return true;
       });
       return () => listener.remove();

@@ -41,7 +41,8 @@ function RadiusPicker({ radius, onChange }: { radius: string; onChange: (value: 
     return Math.min(last, Math.max(0, Math.round((offset / trackWidth) * last)));
   }
   function choose(index: number) {
-    onChange(radiusSteps[Math.min(last, Math.max(0, index))].value);
+    const step = radiusSteps[Math.min(last, Math.max(0, index))];
+    if (step) onChange(step.value);
   }
   return (
     <View style={{ gap: 4 }}>

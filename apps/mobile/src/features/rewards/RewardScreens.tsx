@@ -56,60 +56,72 @@ function RewardDetail({ id }: { id: string }) {
             <Label>{query.data.description}</Label>
             <Card>
               <Label>{query.data.costPoints} điểm</Label>
-              <Label>Còn {query.data.available} quà</Label>
+              {!query.data.synthetic && <Label>Còn {query.data.available} quà</Label>}
             </Card>
-            {!query.data.redemptionEnabled && <Notice>Hệ thống chưa mở đổi quà.</Notice>}
-            {query.data.available === 0 ? (
-              <Notice>Quà này đã hết. Bạn có thể chọn quà khác trong danh mục.</Notice>
-            ) : null}
-            <RequireAuth>
-              <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-                <Button
-                  title="−"
-                  accessibilityLabel="Giảm số quà"
-                  disabled={quantity <= 1}
-                  onPress={() => setQuantity((value) => Math.max(1, value - 1))}
-                />
-                <Label>{quantity} quà</Label>
-                <Button
-                  title="+"
-                  accessibilityLabel="Tăng số quà"
-                  disabled={quantity >= maximum}
-                  onPress={() => setQuantity((value) => Math.max(1, Math.min(maximum, value + 1)))}
-                />
-              </View>
-              {maximum > 0 && quantity > maximum ? (
-                <>
-                  <Notice tone="warning">
-                    Số quà còn lại đã thay đổi. Chọn tối đa {maximum} quà.
-                  </Notice>
+            {query.data.synthetic ? (
+              <Notice>Quà mẫu chỉ để xem. Bạn không thể dùng điểm để đổi quà này.</Notice>
+            ) : (
+              <>
+                {!query.data.redemptionEnabled && <Notice>Hệ thống chưa mở đổi quà.</Notice>}
+                {query.data.available === 0 ? (
+                  <Notice>Quà này đã hết. Bạn có thể chọn quà khác trong danh mục.</Notice>
+                ) : null}
+                <RequireAuth>
+                  <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+                    <Button
+                      title="−"
+                      accessibilityLabel="Giảm số quà"
+                      disabled={quantity <= 1}
+                      onPress={() => setQuantity((value) => Math.max(1, value - 1))}
+                    />
+                    <Label>{quantity} quà</Label>
+                    <Button
+                      title="+"
+                      accessibilityLabel="Tăng số quà"
+                      disabled={quantity >= maximum}
+                      onPress={() =>
+                        setQuantity((value) => Math.max(1, Math.min(maximum, value + 1)))
+                      }
+                    />
+                  </View>
+                  {maximum > 0 && quantity > maximum ? (
+                    <>
+                      <Notice tone="warning">
+                        Số quà còn lại đã thay đổi. Chọn tối đa {maximum} quà.
+                      </Notice>
+                      <Button
+                        title={`Chọn ${maximum} quà còn lại`}
+                        variant="quiet"
+                        onPress={() => setQuantity(maximum)}
+                      />
+                    </>
+                  ) : null}
+                  <Label>
+                    Tổng cần đổi: {(BigInt(query.data.costPoints) * BigInt(quantity)).toString()}{' '}
+                    điểm
+                  </Label>
+                  <Label>Số dư của bạn: {wallet.data?.balance ?? '—'} điểm</Label>
                   <Button
-                    title={`Chọn ${maximum} quà còn lại`}
-                    variant="quiet"
-                    onPress={() => setQuantity(maximum)}
+                    title={pendingRedemption ? 'Kiểm tra lượt đổi' : 'Đổi quà'}
+                    disabled={
+                      !pendingRedemption &&
+                      (!query.data.redemptionEnabled ||
+                        quantity < 1 ||
+                        quantity > maximum ||
+                        !wallet.data)
+                    }
+                    onPress={() => {
+                      if (
+                        query.data &&
+                        (pendingRedemption || (quantity >= 1 && quantity <= maximum))
+                      )
+                        setOffer({ reward: query.data, quantity });
+                    }}
                   />
-                </>
-              ) : null}
-              <Label>
-                Tổng cần đổi: {(BigInt(query.data.costPoints) * BigInt(quantity)).toString()} điểm
-              </Label>
-              <Label>Số dư của bạn: {wallet.data?.balance ?? '—'} điểm</Label>
-              <Button
-                title={pendingRedemption ? 'Kiểm tra lượt đổi' : 'Đổi quà'}
-                disabled={
-                  !pendingRedemption &&
-                  (!query.data.redemptionEnabled ||
-                    quantity < 1 ||
-                    quantity > maximum ||
-                    !wallet.data)
-                }
-                onPress={() => {
-                  if (query.data && (pendingRedemption || (quantity >= 1 && quantity <= maximum)))
-                    setOffer({ reward: query.data, quantity });
-                }}
-              />
-              <CommandError error={wallet.error} />
-            </RequireAuth>
+                  <CommandError error={wallet.error} />
+                </RequireAuth>
+              </>
+            )}
           </>
         )}
       </QueryState>

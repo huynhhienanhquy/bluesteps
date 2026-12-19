@@ -148,6 +148,7 @@ class MaterialRef(Model):
 
 
 class CollectionPoint(CatalogItem):
+    image_url: str | None = None
     entrance_label: str | None = None
     handover_instructions: str | None = None
     contact_phone: str | None = None
@@ -219,6 +220,7 @@ class ContentBlock(Model):
 
 
 class Article(CatalogItem):
+    image_url: str | None = None
     title: str
     summary: str
     topic: str

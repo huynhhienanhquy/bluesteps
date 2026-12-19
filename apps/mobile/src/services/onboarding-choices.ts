@@ -1,6 +1,8 @@
 import type { Schemas } from './api';
 
-export type OnboardingChoices = Pick<Schemas['Preferences'], 'interests' | 'goal'> & {
+export type OnboardingChoices = {
+  interests: NonNullable<Schemas['Preferences']['interests']>;
+  goal: NonNullable<Schemas['Preferences']['goal']> | null;
   remindersEnabled: boolean;
   reminderTime: string;
 };

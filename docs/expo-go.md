@@ -10,10 +10,10 @@ Cách chạy chung:
 
 ```powershell
 cd D:\BlueSteps
-pnpm go:connected
+pnpm dev:connected
 ```
 
-Lệnh mở API trên LAN, chạy worker và Expo Go, tự chọn IPv4 LAN cho `EXPO_PUBLIC_API_URL`. Dừng phiên `pnpm dev:connected` đang chạy trước để nhường cổng 8000/8081. Điện thoại và máy tính phải cùng mạng; quét QR mới trong terminal. Nếu máy có nhiều card mạng, đặt `$env:BLUESTEPS_DEV_HOST = '<IPv4-LAN>'` trước khi chạy. `pnpm dev:connected` dành cho web và không cung cấp API LAN cho điện thoại.
+Lệnh mở API trên LAN, chạy worker và Expo Go, tự chọn IPv4 LAN cho `EXPO_PUBLIC_API_URL`. Nếu có phiên cũ đang dùng cổng 8000/8081, dừng phiên đó bằng Ctrl+C. Kết nối điện thoại cùng Wi-Fi, chờ thông báo bundle Android/iOS đã sẵn sàng rồi quét QR trong terminal. Bạn cũng có thể mở đường dẫn `http://<IPv4-LAN>:8081/__bluesteps_go` trên điện thoại rồi bấm **Mở bằng Expo Go**. Lần chạy đầu có thể mất khoảng một phút để Metro biên dịch. Nếu máy có nhiều card mạng, đặt `$env:BLUESTEPS_DEV_HOST = '<IPv4-LAN>'` trước khi chạy.
 
 Sau khi cập nhật backend, áp dụng migration trước khi chạy: `pnpm api:migrate` cho database local hoặc `pnpm api:migrate --allow-remote` cho Supabase đang cấu hình. Lệnh dùng URL owner `BLUESTEPS_MIGRATION_DATABASE_URL` trong `apps/api/.env`. Readiness kiểm tra cả schema nhắc lịch của worker; thiếu migration sẽ trả 503 và launcher dừng với hướng dẫn thay vì mở Expo rồi lỗi `UndefinedTable`. Launcher không tự áp dụng migration lên cloud.
 
@@ -44,6 +44,10 @@ pnpm go:tunnel:connected
 Quét QR mới của phiên tunnel, không dùng QR chứa IP LAN. Tunnel chuyển cả bundle và API qua cùng địa chỉ HTTPS; `pnpm go:tunnel` riêng lẻ không nối API. Cần giữ phiên terminal chạy khi thử điện thoại. Expo Go phải hỗ trợ SDK 58; trên iPhone, đăng nhập cùng tài khoản Expo CLI. Xem [hướng dẫn kết nối Expo](https://docs.expo.dev/get-started/start-developing/) và [yêu cầu tài khoản iPhone](https://docs.expo.dev/troubleshooting/expo-go-sign-in-required/).
 
 Launcher giữ cache Metro và tải sẵn bundle Android/iOS qua localhost, tránh lần biên dịch đầu vượt thời gian chờ của tunnel. Chờ dòng báo tunnel và cả hai bundle đã sẵn sàng trước khi quét. Chỉ xoá cache khi cần bằng `pnpm go:tunnel:connected --clear`; launcher vẫn chuẩn bị lại hai bundle trước khi báo sẵn sàng.
+
+### Kết nối Supabase khi khởi động
+
+`pnpm dev:connected --tunnel` dùng kết nối của chính API để kiểm tra `/health/ready` trước khi bật worker và Expo. Trong môi trường development, kết nối PostgreSQL từ xa có thời gian chờ 15 giây cho mỗi địa chỉ máy chủ. Mỗi lần kiểm tra API chờ tối đa 45 giây. Nếu kết nối bị gián đoạn hoặc API trả về `DATABASE_UNAVAILABLE`, launcher thử tối đa 3 lần. Nếu vẫn lỗi, kiểm tra mạng, trạng thái dự án Supabase và `BLUESTEPS_DATABASE_URL` trong `apps/api/.env`. Khi API báo thiếu migration hoặc sai quyền, launcher dừng để kiểm tra cấu hình.
 
 ### `AggregateError [ETIMEDOUT]` hoặc `fetch failed` khi khởi động
 
@@ -83,9 +87,13 @@ Lệnh dùng `expo start --go --tunnel ngrok`, giữ proxy API qua loopback và 
 
 ## Đăng nhập và camera
 
-Tạo tài khoản từ app, đọc mã xác minh trong `apps/api/.local/mail/*.json` do worker local tạo rồi xác minh. Tài khoản không có điểm hoặc nội dung mẫu. Chỉ nội dung thật đã công bố mới xuất hiện.
+Đăng nhập bằng tài khoản BlueSteps đã tạo trên API đang kết nối. Với email mới, chọn **Đăng ký ngay** và nhập mã từ thư xác minh. Trong cấu hình mail local, worker lưu từng mã tại `apps/api/.local/mail/`; chọn thư tương ứng với yêu cầu mới nhất. Tài khoản mới bắt đầu với 0 điểm.
 
-Camera/picker xin quyền thực và hiển thị ảnh đã chọn. Theo chỉ đạo dự án, mọi ảnh chụp/chọn hiện trả kết quả **Chai nhựa**; không gọi mô hình AI hoặc tự tải ảnh lên server. Trang chi tiết có xác nhận phân loại để ghi nhận/nhận điểm qua API, chống xác nhận trùng và xem lại bằng scanId. `BLUESTEPS_FIXED_SCAN_ITEM_CODE` ở backend cần trỏ mục sổ tay chai đã công bố, không synthetic; khi chưa có mục hợp lệ, giao diện báo chưa ghi nhận điểm. Có thể chọn thủ công mục sổ tay lấy từ API để ghi nhận phân loại. Native credentials dùng Expo SecureStore. Cấu hình backup loại secure storage khỏi bản sao Android; plugin áp dụng khi build app riêng. Expo Go dùng quyền của Expo Go.
+Log `POST /v1/auth/login 401` cho biết yêu cầu đã tới API và thông tin đăng nhập chưa được chấp nhận. Kiểm tra email BlueSteps, trạng thái xác minh hoặc dùng **Quên mật khẩu?** nếu đã có tài khoản trên database hiện tại.
+
+BlueSteps dùng thông báo local để nhắc lịch trên Expo Go. Push từ máy chủ cần bản development build theo [tài liệu Expo Notifications](https://docs.expo.dev/versions/latest/sdk/notifications/).
+
+Camera và bộ chọn ảnh xin quyền trên thiết bị và hiển thị ảnh đã chọn. Chọn **Nhận diện** để gửi ảnh tới API và chạy mô hình EfficientNetB0_FastKAN. Kết quả đủ độ tin cậy sẽ hiện hướng dẫn phân loại. Đăng nhập để xác nhận đã phân loại, nhận điểm theo chính sách API và xem lại kết quả. Khi ảnh chưa đủ độ tin cậy, chụp lại hoặc chọn vật phẩm trong sổ tay. Native credentials dùng Expo SecureStore. Cấu hình backup loại secure storage khỏi bản sao Android; plugin áp dụng khi build app riêng. Expo Go dùng quyền của Expo Go.
 
 ## Giới hạn kiểm chứng
 

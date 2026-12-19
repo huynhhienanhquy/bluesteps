@@ -1,6 +1,6 @@
-"""Insert three sample rows into every app_private table, without replacing existing data.
+"""Insert three demo rows per supported app_private table, without replacing existing data.
 
-Run from apps/api: .venv/Scripts/python.exe scripts/seed_sample.py --allow-remote
+Run on a disposable local database: .venv/Scripts/python.exe scripts/seed_sample.py --app-demo
 Use --dry-run to validate all constraints and roll back. Never called by app startup.
 """
 
@@ -9,6 +9,7 @@ import hashlib
 import json
 import secrets
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from pathlib import Path
 from typing import Any
 from uuid import NAMESPACE_URL, UUID, uuid5
@@ -26,28 +27,29 @@ PREFIX = "bluesteps:sample:v1"
 ANCHOR = datetime(2026, 11, 2, tzinfo=UTC)
 
 
-def sample_id(table: str, index: int) -> UUID:
-    return uuid5(NAMESPACE_URL, f"{PREFIX}:{table}:{index}")
+def sample_id(table: str, index: int, *, prefix: str = PREFIX) -> UUID:
+    return uuid5(NAMESPACE_URL, f"{prefix}:{table}:{index}")
 
 
-def build_rows() -> dict[str, list[dict[str, Any]]]:
+def build_rows(*, prefix: str = PREFIX) -> dict[str, list[dict[str, Any]]]:
     tables: dict[str, list[dict[str, Any]]] = {}
     hasher = PasswordHasher()
+    ident = partial(sample_id, prefix=prefix)
 
     def add(table: str, **values: Any) -> None:
         tables.setdefault(table, []).append(values)
 
     for i in range(1, 4):
-        uid = sample_id("users", i)
-        post = sample_id("posts", i)
-        article = sample_id("articles", i)
-        point = sample_id("collection_points", i)
-        material = sample_id("waste_materials", i)
-        item = sample_id("waste_items", i)
-        reward = sample_id("rewards", i)
-        event = sample_id("events", i)
-        conversation = sample_id("conversations", i)
-        outbox = sample_id("outbox_events", i)
+        uid = ident("users", i)
+        post = ident("posts", i)
+        article = ident("articles", i)
+        point = ident("collection_points", i)
+        material = ident("waste_materials", i)
+        item = ident("waste_items", i)
+        reward = ident("rewards", i)
+        event = ident("events", i)
+        conversation = ident("conversations", i)
+        outbox = ident("outbox_events", i)
         cost = i * 100
         name = ("An", "Bình", "Chi")[i - 1]
         category_name = ("Nhựa tái chế", "Giấy tái chế", "Kim loại tái chế")[i - 1]
@@ -81,7 +83,7 @@ def build_rows() -> dict[str, list[dict[str, Any]]]:
         )
         add(
             "consent_records",
-            id=sample_id("consent_records", i),
+            id=ident("consent_records", i),
             user_id=uid,
             purpose="terms",
             policy_version="sample-v1",
@@ -89,7 +91,7 @@ def build_rows() -> dict[str, list[dict[str, Any]]]:
         )
         add(
             "sessions",
-            id=sample_id("sessions", i),
+            id=ident("sessions", i),
             user_id=uid,
             device_label="Phiên đã thu hồi",
             created_at=ANCHOR - timedelta(days=2),
@@ -98,17 +100,17 @@ def build_rows() -> dict[str, list[dict[str, Any]]]:
         )
         add(
             "refresh_tokens",
-            id=sample_id("refresh_tokens", i),
-            session_id=sample_id("sessions", i),
+            id=ident("refresh_tokens", i),
+            session_id=ident("sessions", i),
             token_hash=secrets.token_hex(32),
             issued_at=ANCHOR - timedelta(days=2),
             expires_at=ANCHOR - timedelta(days=1),
             consumed_at=ANCHOR - timedelta(days=1),
         )
-        recipient = hashlib.sha256(f"{PREFIX}:recipient:{i}".encode()).hexdigest()
+        recipient = hashlib.sha256(f"{prefix}:recipient:{i}".encode()).hexdigest()
         add(
             "auth_challenges",
-            id=sample_id("auth_challenges", i),
+            id=ident("auth_challenges", i),
             user_id=uid,
             recipient_hash=recipient,
             purpose="verify_email",
@@ -121,7 +123,7 @@ def build_rows() -> dict[str, list[dict[str, Any]]]:
         add("user_roles", user_id=uid, role="editor")
         add(
             "audit_logs",
-            id=sample_id("audit_logs", i),
+            id=ident("audit_logs", i),
             actor_id=uid,
             action="sample.created",
             target_id=post,
@@ -131,7 +133,7 @@ def build_rows() -> dict[str, list[dict[str, Any]]]:
         add(
             "outbox_events",
             id=outbox,
-            aggregate_id=sample_id("point_proposals", i),
+            aggregate_id=ident("point_proposals", i),
             event_type="moderation.decided",
             payload={"userId": str(uid), "sample": True},
             occurred_at=ANCHOR,
@@ -150,7 +152,7 @@ def build_rows() -> dict[str, list[dict[str, Any]]]:
         )
         add(
             "waste_categories",
-            id=sample_id("waste_categories", i),
+            id=ident("waste_categories", i),
             code=f"sample-category-{i}",
             name=f"{category_name}",
             sort_order=100 + i,
@@ -161,20 +163,20 @@ def build_rows() -> dict[str, list[dict[str, Any]]]:
             id=item,
             code=f"sample-item-{i}",
             name=f"{item_name}",
-            category_id=sample_id("waste_categories", i),
+            category_id=ident("waste_categories", i),
             material_id=material,
             steps=["Phân loại riêng.", "Làm sạch và để khô.", "Mang đến điểm thu gom phù hợp."],
             sources=[{"title": "Nội dung, cần xác minh trước khi áp dụng"}],
             synthetic=True,
             published=True,
         )
-        add("scans", id=sample_id("scans", i), user_id=uid, status="completed")
+        add("scans", id=ident("scans", i), user_id=uid, status="completed")
         add(
             "sorting_actions",
-            id=sample_id("sorting_actions", i),
+            id=ident("sorting_actions", i),
             user_id=uid,
             item_id=item,
-            scan_id=sample_id("scans", i),
+            scan_id=ident("scans", i),
             source="scan",
             evidence_status="user_confirmed",
         )
@@ -183,13 +185,13 @@ def build_rows() -> dict[str, list[dict[str, Any]]]:
         add("wallets", user_id=uid, balance=1000 - cost, lifetime_earned=1000)
         add(
             "point_ledger",
-            id=sample_id("point_ledger", i),
+            id=ident("point_ledger", i),
             user_id=uid,
             delta=-cost,
             balance_after=1000 - cost,
             entry_kind="spend",
             source_type="redemption",
-            source_id=sample_id("redemptions", i),
+            source_id=ident("redemptions", i),
         )
         add(
             "rewards",
@@ -205,14 +207,14 @@ def build_rows() -> dict[str, list[dict[str, Any]]]:
         add("reward_inventory", reward_id=reward, on_hand=10, reserved=1)
         add(
             "redemptions",
-            id=sample_id("redemptions", i),
+            id=ident("redemptions", i),
             user_id=uid,
             reward_id=reward,
             quantity=1,
             unit_cost_snapshot=cost,
             total_cost=cost,
             status="reserved",
-            original_debit_id=sample_id("point_ledger", i),
+            original_debit_id=ident("point_ledger", i),
         )
         add(
             "collection_points",
@@ -230,7 +232,7 @@ def build_rows() -> dict[str, list[dict[str, Any]]]:
         add("point_materials", point_id=point, material_id=material)
         add(
             "point_reviews",
-            id=sample_id("point_reviews", i),
+            id=ident("point_reviews", i),
             point_id=point,
             user_id=uid,
             rating=i + 2,
@@ -239,7 +241,7 @@ def build_rows() -> dict[str, list[dict[str, Any]]]:
         )
         add(
             "point_proposals",
-            id=sample_id("point_proposals", i),
+            id=ident("point_proposals", i),
             submitted_by=uid,
             name=f"Đề xuất điểm {i}",
             address="Địa chỉ minh họa",
@@ -250,7 +252,7 @@ def build_rows() -> dict[str, list[dict[str, Any]]]:
         )
         add(
             "point_reports",
-            id=sample_id("point_reports", i),
+            id=ident("point_reports", i),
             point_id=point,
             submitted_by=uid,
             issue_types=["other"],
@@ -259,20 +261,20 @@ def build_rows() -> dict[str, list[dict[str, Any]]]:
         )
         add(
             "routes",
-            id=sample_id("routes", i),
+            id=ident("routes", i),
             user_id=uid,
             mode=("walking", "cycling", "driving")[i - 1],
             status="completed",
         )
         add(
             "route_stops",
-            id=sample_id("route_stops", i),
-            route_id=sample_id("routes", i),
+            id=ident("route_stops", i),
+            route_id=ident("routes", i),
             point_id=point,
             position=0,
             status="self_reported",
         )
-        add("handovers", id=sample_id("handovers", i), user_id=uid, stop_id=sample_id("route_stops", i))
+        add("handovers", id=ident("handovers", i), user_id=uid, stop_id=ident("route_stops", i))
         add(
             "events",
             id=event,
@@ -288,8 +290,8 @@ def build_rows() -> dict[str, list[dict[str, Any]]]:
             published=True,
             synthetic=True,
         )
-        add("event_collections", id=sample_id("event_collections", i), user_id=uid, name=f"Sự kiện của {name}")
-        add("saved_events", user_id=uid, event_id=event, collection_id=sample_id("event_collections", i))
+        add("event_collections", id=ident("event_collections", i), user_id=uid, name=f"Sự kiện của {name}")
+        add("saved_events", user_id=uid, event_id=event, collection_id=ident("event_collections", i))
         add(
             "articles",
             id=article,
@@ -312,12 +314,12 @@ def build_rows() -> dict[str, list[dict[str, Any]]]:
             body=f"{name} vừa phân loại {item_name.lower()} hôm nay.",
             visibility="public",
         )
-        add("blocks", user_id=uid, blocked_user_id=sample_id("users", i % 3 + 1))
+        add("blocks", user_id=uid, blocked_user_id=ident("users", i % 3 + 1))
         add("reactions", user_id=uid, post_id=post)
         add("saved_posts", user_id=uid, post_id=post)
         add(
             "comments",
-            id=sample_id("comments", i),
+            id=ident("comments", i),
             user_id=uid,
             post_id=post,
             body="Cùng duy trì thói quen phân loại mỗi ngày!",
@@ -328,16 +330,16 @@ def build_rows() -> dict[str, list[dict[str, Any]]]:
         add("conversation_members", conversation_id=conversation, user_id=uid, last_read_sequence=1)
         add(
             "messages",
-            id=sample_id("messages", i),
+            id=ident("messages", i),
             conversation_id=conversation,
             user_id=uid,
-            client_message_id=sample_id("client_messages", i),
+            client_message_id=ident("client_messages", i),
             sequence=1,
             body="Tin nhắn xem trước dữ liệu.",
         )
         add(
             "notifications",
-            id=sample_id("notifications", i),
+            id=ident("notifications", i),
             user_id=uid,
             event_id=outbox,
             title="Thông báo BlueSteps",
@@ -368,16 +370,22 @@ def counts_query(tables: dict[str, list[dict[str, Any]]], keys: dict[str, list[s
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--allow-remote", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--app-demo", action="store_true", help="Use the current app schema and publish demo catalogs")
     args = parser.parse_args()
     config = dotenv_values(ROOT / "apps/api/.env")
     if config.get("BLUESTEPS_ENVIRONMENT") not in ("development", "test"):
         raise ValueError("Sample data requires development or test configuration")
     url = make_url(config["BLUESTEPS_MIGRATION_DATABASE_URL"] or "")
-    if url.host not in ("localhost", "127.0.0.1", "::1") and not args.allow_remote:
-        raise ValueError("Remote sample insertion requires --allow-remote")
-    tables = build_rows()
+    if url.host not in ("localhost", "127.0.0.1", "::1"):
+        raise ValueError("Sample data is restricted to localhost")
+    expected_singletons = {"reward_program"} if args.app_demo else set()
+    if args.app_demo:
+        from app_demo_rows import build_app_demo_rows
+
+        tables = build_app_demo_rows(datetime.now(UTC))
+    else:
+        tables = build_rows()
     connection_args: dict[str, Any] = dict(url.query)
     connection_args.update(
         host=url.host,
@@ -402,8 +410,14 @@ def main() -> None:
         """):
             keys.setdefault(table, []).append(column)
         actual = {row[0] for row in conn.execute("SELECT tablename FROM pg_tables WHERE schemaname='app_private'")}
-        if actual != set(tables) or set(keys) != actual or any(len(records) != 3 for records in tables.values()):
-            raise ValueError("Sample definitions must cover every application table with exactly three rows")
+        if (
+            actual != set(tables) | expected_singletons
+            or set(keys) != actual
+            or any(len(records) != 3 for records in tables.values())
+        ):
+            raise ValueError("Demo definitions must cover every application table that supports three rows")
+        if args.app_demo and conn.execute("SELECT count(*) FROM app_private.reward_program").fetchone() != (1,):
+            raise ValueError("Expected the existing singleton reward program")
         query, params = counts_query(tables, keys)
         before = {name: (total, samples) for name, total, samples in conn.execute(query, params)}
         inserted: dict[str, int] = {}
@@ -436,6 +450,10 @@ def main() -> None:
         persisted = {name: (total, samples) for name, total, samples in conn.execute(query, params)}
         if any(samples != 3 for _, samples in persisted.values()):
             raise ValueError("Post-commit verification failed")
+    if args.app_demo:
+        print(f"Verified {len(tables)} tables with 3 demo rows each; inserted {sum(inserted.values())} this run.")
+        print("The singleton reward program retains its existing row.")
+        return
     report = {
         "verified_at": datetime.now(UTC).isoformat(),
         "schema": SCHEMA,
@@ -464,4 +482,6 @@ if __name__ == "__main__":
     except (psycopg.Error, ValueError) as exc:
         # Do not print connection strings, hashes or payloads in tracebacks.
         print(f"Sample seed failed: {type(exc).__name__}; SQLSTATE={getattr(exc, 'sqlstate', None)}")
+        if isinstance(exc, psycopg.Error) and exc.diag.table_name:
+            print(f"Table: {exc.diag.table_name}; constraint: {exc.diag.constraint_name}")
         raise SystemExit(1) from None

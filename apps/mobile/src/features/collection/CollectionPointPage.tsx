@@ -8,7 +8,7 @@ import { Artwork, StatusSpace } from '../../design-system/DesignScreen';
 import { Button, Icon, Label, Notice, Typography } from '../../design-system/ui';
 import { useApp } from '../../providers';
 import { errorMessage, type Schemas } from '../../services/api';
-import { CurvedNavigation } from '../shared/DesignParts';
+import { CurvedNavigation, MediaSlot } from '../shared/DesignParts';
 import { PointMap } from './PointMap';
 import { AssetView, PostMedia } from '../community/PostMedia';
 import { PrivateModal } from '../shared/PrivateModal';
@@ -211,6 +211,9 @@ export function CollectionPointPage({
                   </View>
                   <Button title="Chỉ đường" onPress={onDirections} />
                 </View>
+                {point.imageUrl ? (
+                  <MediaSlot uri={point.imageUrl} style={{ height: 156, borderRadius: 16 }} />
+                ) : null}
                 <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 9 }}>
                   <Icon name="location" size={20} color="#D20B18" />
                   <Label size={14} color={colors.muted} style={{ flex: 1, lineHeight: 20 }}>

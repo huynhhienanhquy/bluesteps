@@ -56,6 +56,8 @@ def register_event(id: UUID, body: EventRegistrationRequest, db: DB, actor: User
     def effect() -> dict[str, Any]:
         event_user_lock(db, id, actor.user_id)
         event = event_get(id, db)
+        if event["details"].get("registrationMode") == "external":
+            raise APIError(409, "EVENT_EXTERNAL_REGISTRATION", "Hãy làm theo hướng dẫn đăng ký của ban tổ chức.")
         if datetime.fromisoformat(str(event["startsAt"])) <= datetime.now(UTC):
             raise APIError(409, "EVENT_STARTED", "Hoạt động đã bắt đầu, không thể đăng ký mới.")
         role_options = event["details"].get("volunteerRoles", [])

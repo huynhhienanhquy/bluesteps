@@ -2,7 +2,7 @@
 
 Ngày 03/11/2026: đã áp dụng thêm 19 migration còn thiếu, từ `202611020001_event_participation.sql` đến `202611030019_handover_guidance.sql`; database hiện có đủ 24 migration của repository. Việc này bổ sung schema nhắc lịch còn thiếu gây worker lỗi `app_private.event_reminder_jobs`. Các số liệu 5 migration/48 bảng bên dưới là trạng thái lịch sử trước lần cập nhật này.
 
-Đã chuẩn bị danh mục và dữ liệu cá nhân để hiển thị trong app; xem [báo cáo dữ liệu hiện hành](display-data.md). API và bản web kiểm tra chạy local, database lưu trên Supabase.
+Danh mục công khai hiện hành được đối chiếu với nguồn công bố. Xem [nguồn dữ liệu và cách xuất bản](verified-data.md). API và bản web kiểm tra chạy local, database lưu trên Supabase.
 
 Cập nhật 02/11/2026: đã thêm 3 dòng mẫu cho mỗi bảng trong 48 bảng `app_private` (144 dòng), giữ nguyên dữ liệu có sẵn. Xem [hướng dẫn dữ liệu mẫu](sample-data.md) và kết quả kiểm chứng. Các ghi nhận database trống bên dưới là trạng thái tại thời điểm chuyển kết nối ban đầu.
 
@@ -29,7 +29,7 @@ Không cần tạo lại bảng hoặc đưa schema này vào Data API để xem
 - URL owner dùng cho migration; URL runtime dùng cho API/worker. Cả hai chỉ nằm trong `apps/api/.env` bị gitignore. Bản cấu hình local cũ nằm trong `apps/api/.local/pre-supabase.env`.
 - Đã thử ghi/đọc bằng runtime và rollback, không giữ dữ liệu kiểm tra. Không seed mock content và không chuyển dữ liệu local lên cloud.
 
-Chạy `pnpm dev:connected` tại root để mở API 8000, worker và frontend development 8081. Readiness chờ tối đa 10 giây mỗi request để hỗ trợ độ trễ database cloud.
+Chạy `pnpm dev:connected` tại root để mở API trên LAN ở cổng 8000, worker và Metro ở cổng 8081. Quét QR trong terminal để mở app bằng Expo Go. Readiness chờ tối đa 10 giây mỗi request để hỗ trợ độ trễ database cloud.
 
 Các migration tiếp theo dùng runner của repository, từ `apps/api`:
 

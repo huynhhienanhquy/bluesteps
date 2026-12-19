@@ -16,6 +16,8 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from .errors import APIError
 
 MODEL_NAME = "EfficientNetB0_FastKAN"
+MODEL_CONFIG = "model_config.json"
+MODEL_CHECKPOINT = "best_EfficientNetB0_FastKAN.pth"
 CLASS_LABELS = {
     "battery": "Pin đã qua sử dụng",
     "biological": "Rác hữu cơ",
@@ -67,6 +69,11 @@ def model_directory(configured: str) -> Path:
     return Path(configured) if configured else Path(__file__).resolve().parents[4] / "EfficientNetB0_FastKAN_Export"
 
 
+def model_assets_available(configured: str) -> bool:
+    root = model_directory(configured)
+    return (root / MODEL_CONFIG).is_file() and (root / MODEL_CHECKPOINT).is_file()
+
+
 @lru_cache(maxsize=1)
 def load_model(directory: str) -> tuple[Any, Any, list[str]]:
     # Lazy imports keep OpenAPI export and non-scan commands independent of model startup.
@@ -76,7 +83,7 @@ def load_model(directory: str) -> tuple[Any, Any, list[str]]:
     from .waste_model import EfficientNetB0FastKAN
 
     root = model_directory(directory)
-    config = json.loads((root / "model_config.json").read_text(encoding="utf-8"))
+    config = json.loads((root / MODEL_CONFIG).read_text(encoding="utf-8"))
     names = config["class_names"]
     if (
         config["model_name"] != MODEL_NAME
@@ -89,7 +96,7 @@ def load_model(directory: str) -> tuple[Any, Any, list[str]]:
     # Avoid CPU oversubscription in the shared API process.
     torch.set_num_threads(min(4, torch.get_num_threads()))
     model = EfficientNetB0FastKAN(num_classes=len(names))
-    state = torch.load(root / "best_EfficientNetB0_FastKAN.pth", map_location="cpu", weights_only=True)
+    state = torch.load(root / MODEL_CHECKPOINT, map_location="cpu", weights_only=True)
     model.load_state_dict(state, strict=True)
     model.eval()
     transform = transforms.Compose(

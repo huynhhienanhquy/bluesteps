@@ -4,10 +4,15 @@ import socket
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
+from pydantic import SecretStr
+from sqlalchemy import Engine
+from sqlalchemy.exc import OperationalError
 
 from bluesteps_api.cli import ROOT
 from bluesteps_api.config import Settings
+from bluesteps_api.db import make_engine
 from bluesteps_api.main import create_app
 from bluesteps_api.schemas import ManualSortingRequest, ScanSortingRequest
 
@@ -32,6 +37,37 @@ def test_import_and_openapi_do_not_connect(monkeypatch: pytest.MonkeyPatch) -> N
 def test_no_fallback_signing_keys(settings: Settings) -> None:
     with pytest.raises(ValueError, match="DATABASE_URL"):
         settings.validate_runtime()
+
+
+def test_readiness_reports_database_outage_without_connection_details(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unavailable(engine: Engine) -> None:
+        raise OperationalError(None, None, OSError("sensitive connection details"))
+
+    config = settings.model_copy(update={"database_url": SecretStr("postgresql+psycopg://localhost/test")})
+    monkeypatch.setattr(Engine, "connect", unavailable)
+    with TestClient(create_app(config)) as client:
+        response = client.get("/health/ready")
+        assert response.status_code == 503
+        assert response.json()["error"]["code"] == "DATABASE_UNAVAILABLE"
+        assert "sensitive" not in response.text
+
+
+@pytest.mark.parametrize(
+    "env,host,seconds",
+    [("development", "db.example.com", 15), ("development", "127.0.0.1", 5), ("production", "db.example.com", 5)],
+)
+def test_database_timeout(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch, env: str, host: str, seconds: int
+) -> None:
+    def capture(url: Any, **kwargs: Any) -> None:
+        assert kwargs["connect_args"]["connect_timeout"] == seconds
+
+    monkeypatch.setattr("bluesteps_api.db.create_engine", capture)
+    make_engine(
+        settings.model_copy(update={"environment": env, "database_url": SecretStr(f"postgresql+psycopg://{host}/test")})
+    )
 
 
 def test_sorting_models_reject_client_points_and_invalid_sources() -> None:

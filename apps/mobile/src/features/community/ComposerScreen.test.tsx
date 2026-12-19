@@ -43,6 +43,7 @@ jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
 jest.mock('expo-router', () => ({
   router: { canGoBack: () => false, push: jest.fn(), replace: jest.fn(), setParams: jest.fn() },
+  usePathname: () => '/compose',
   useLocalSearchParams: jest.fn(),
 }));
 jest.mock('@tanstack/react-query', () => ({

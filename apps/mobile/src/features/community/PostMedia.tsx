@@ -6,7 +6,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Button, Label, Notice } from '../../design-system/ui';
 import { useApp } from '../../providers';
-import { type Schemas, errorMessage } from '../../services/api';
+import { ApiError, type Schemas, errorMessage } from '../../services/api';
 import { mediaBlobUri, saveMediaBlob } from '../../services/media-files';
 import { useResource } from '../../services/queries';
 import { QueryState } from '../shared/common';
@@ -77,6 +77,12 @@ function MediaContent({
     enabled: status !== 'loading',
     queryFn: ({ signal }) =>
       api.download(`/v1/media-assets/${asset.id}/content`, { signal }, status === 'authenticated'),
+    retry: (failures, error) =>
+      asset.kind === 'image' &&
+      failures < 2 &&
+      (error instanceof ApiError
+        ? [502, 503, 504].includes(error.status)
+        : error instanceof TypeError || error instanceof SyntaxError),
     gcTime: 0,
   });
   const [local, setLocal] = useState<{ viewer: string; uri: string } | null>(null);
@@ -96,7 +102,9 @@ function MediaContent({
             : asset.mimeType === 'video/webm'
               ? 'webm'
               : 'mp4'
-          : 'jpg',
+          : asset.mimeType === 'image/png'
+            ? 'png'
+            : 'jpg',
     )
       .then((result) => {
         release = result.release;

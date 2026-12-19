@@ -17,6 +17,7 @@ import { useEventRegistration } from './useEventRegistration';
 import { useEventPhase } from './useEventPhase';
 import { useSavedEvent } from './useSavedEvent';
 import { EventSavedConfirmation } from './EventSavedConfirmation';
+import { EventOrganizerLinks } from './EventOrganizerLinks';
 
 export function EventDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -36,6 +37,7 @@ function EventDetail({ id }: { id: string }) {
   const [savedNotice, setSavedNotice] = useState(false);
   const registration = useEventRegistration(id);
   const item = event.data;
+  const external = item?.details.registrationMode === 'external';
   const { started, ended } = useEventPhase(item);
   const registered = registration.data?.status === 'registered';
   const canSummarize = registered && !!registration.data?.checkedInAt && ended;
@@ -62,7 +64,8 @@ function EventDetail({ id }: { id: string }) {
     ...new Set(
       [details?.imageUrl, ...(Array.isArray(details?.gallery) ? details.gallery : [])].filter(
         (value): value is string =>
-          typeof value === 'string' && (/^https?:\/\//.test(value) || hasCatalogMedia(value)),
+          typeof value === 'string' &&
+          (value.startsWith('/v1/covers/') || /^https?:\/\//.test(value) || hasCatalogMedia(value)),
       ),
     ),
   ];
@@ -259,7 +262,11 @@ function EventDetail({ id }: { id: string }) {
                       }}
                     >
                       <Label family="inter" size={12} bold color="#326C8B">
-                        {item.reservedCount} người đã đăng ký
+                        {external
+                          ? typeof details?.organizer === 'string'
+                            ? details.organizer
+                            : item.topic
+                          : `${item.reservedCount} người đã đăng ký`}
                       </Label>
                     </View>
                     <Pressable
@@ -286,11 +293,15 @@ function EventDetail({ id }: { id: string }) {
                   </View>
                   <View style={{ flexDirection: 'row', gap: 8, marginTop: 26 }}>
                     {[
-                      {
-                        source: a.participants,
-                        value: `${item.available}/${item.capacity}`,
-                        label: 'chỗ còn lại',
-                      },
+                      ...(!external
+                        ? [
+                            {
+                              source: a.participants,
+                              value: `${item.available}/${item.capacity}`,
+                              label: 'chỗ còn lại',
+                            },
+                          ]
+                        : []),
                       {
                         source: a.age,
                         value:
@@ -346,7 +357,9 @@ function EventDetail({ id }: { id: string }) {
                     {[
                       { title: 'Khám phá tất cả', path: '/events' },
                       { title: 'Lịch hoạt động', path: '/calendar' },
-                      { title: joinLabel, path: '/registration' },
+                      ...(!external || registered
+                        ? [{ title: joinLabel, path: '/registration' }]
+                        : []),
                     ].map((action, index) => (
                       <Pressable
                         key={action.path}
@@ -393,6 +406,10 @@ function EventDetail({ id }: { id: string }) {
                         </Label>
                       </Pressable>
                     ))}
+                    <EventOrganizerLinks
+                      details={item.details}
+                      registrationOpen={external && !started && !registered}
+                    />
                     {registrationFailed ? (
                       <>
                         <CommandError error={registration.error} />

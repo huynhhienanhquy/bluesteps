@@ -6,6 +6,7 @@ export function estimatedReadingMinutes(article: Schemas['Article']) {
 }
 
 export function articleCoverUrl(article?: Schemas['Article']) {
+  if (article?.imageUrl) return article.imageUrl;
   return article?.blocks.find((block) => block.type === 'gallery' && block.images?.length)
     ?.images?.[0]?.url;
 }

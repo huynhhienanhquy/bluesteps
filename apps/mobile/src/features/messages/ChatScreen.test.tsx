@@ -1,4 +1,12 @@
-import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  render as renderScreen,
+  screen,
+  userEvent,
+  waitFor,
+} from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { PropsWithChildren, ReactElement } from 'react';
 import { palettes } from '@bluesteps/design-tokens';
 import { useLocalSearchParams } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
@@ -35,6 +43,8 @@ jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
 jest.mock('expo-router', () => ({
   router: { canGoBack: () => false, replace: jest.fn() },
+  useFocusEffect: jest.fn(),
+  usePathname: () => '/conversation',
   useLocalSearchParams: jest.fn(),
 }));
 jest.mock('../scan/ScanCapture', () => ({ ScanCapture: () => null }));
@@ -50,6 +60,14 @@ jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
+function render(element: ReactElement) {
+  const client = new QueryClient();
+  return renderScreen(element, {
+    wrapper: ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+}
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(useApp).mockReturnValue({
@@ -86,7 +104,7 @@ beforeEach(() => {
 test('emoji picker inserts the selected value and sends a server-owned message', async () => {
   const user = userEvent.setup();
   await render(<ConversationScreen />);
-  expect(screen.getByRole('button', { name: 'Gửi tin nhắn' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Gửi tin nhắn' })).toBeNull();
   await user.press(screen.getByRole('button', { name: 'Chọn emoji' }));
   await user.press(screen.getByRole('button', { name: 'Chèn emoji 💚' }));
   await user.press(screen.getByRole('button', { name: 'Gửi tin nhắn' }));
@@ -102,7 +120,6 @@ test('failed uploads retain the selection, retry, and send only completed asset 
   const user = userEvent.setup();
   jest.mocked(uploadPostMedia).mockRejectedValueOnce(new Error('Mất kết nối'));
   await render(<ConversationScreen />);
-  await user.press(screen.getByRole('button', { name: 'Đính kèm' }));
   await user.press(screen.getByRole('button', { name: 'Chọn tệp' }));
   await waitFor(() => expect(screen.getByText('Mất kết nối')).toBeVisible());
   expect(screen.getByRole('button', { name: 'Gửi tin nhắn từ xem trước' })).toBeDisabled();

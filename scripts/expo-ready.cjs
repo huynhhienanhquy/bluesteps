@@ -22,6 +22,39 @@ function isTransient(error) {
   return Array.isArray(error.errors) && error.errors.length > 0 && error.errors.every(isTransient);
 }
 
+// Only a refused connection means the launcher should start a new API process.
+async function apiReady(baseUrl = 'http://127.0.0.1:8000', options = {}) {
+  const onRetry = options.onRetry ?? console.warn;
+  for (let attempt = 1; ; attempt++) {
+    let reason;
+    try {
+      const response = await fetch(`${baseUrl}/health/ready`, {
+        redirect: 'error',
+        signal: AbortSignal.timeout(options.readyTimeoutMs ?? 45_000),
+      });
+      const result = await response.json();
+      if (response.status === 200 && result?.status === 'ready') return true;
+      if (response.status !== 503 || result?.error?.code !== 'DATABASE_UNAVAILABLE') {
+        throw new Error(
+          `API chưa sẵn sàng (HTTP ${response.status}). Kiểm tra migration và quyền của role runtime.`,
+        );
+      }
+      reason = 'Không kết nối được PostgreSQL';
+    } catch (error) {
+      if (error.cause?.code === 'ECONNREFUSED') return false;
+      if (!isTransient(error)) throw error;
+      reason = 'Kiểm tra kết nối API và database bị gián đoạn hoặc quá thời gian chờ';
+    }
+    if (attempt === 3) {
+      throw new Error(
+        `${reason} sau 3 lần thử. Kiểm tra mạng, trạng thái Supabase và BLUESTEPS_DATABASE_URL trong apps/api/.env.`,
+      );
+    }
+    onRetry(`${reason}. Đang thử lại (${attempt + 1}/3)…`);
+    await delay((options.retryDelayMs ?? 1000) * attempt);
+  }
+}
+
 class HttpError extends Error {
   constructor(status) {
     super(`HTTP ${status}`);
@@ -187,4 +220,4 @@ async function waitExpoTunnel(baseUrl = 'http://127.0.0.1:8081', options = {}) {
   );
 }
 
-module.exports = { warmExpoBundles, waitExpoTunnel };
+module.exports = { apiReady, warmExpoBundles, waitExpoTunnel };

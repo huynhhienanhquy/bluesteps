@@ -14,6 +14,7 @@ import { EventFlowHeading, EventFlowPage } from './EventFlowParts';
 import { AccountButton } from '../onboarding/OnboardingParts';
 import { useEventRegistration } from './useEventRegistration';
 import { useEventPhase } from './useEventPhase';
+import { EventOrganizerLinks } from './EventOrganizerLinks';
 
 export function RegistrationScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -94,6 +95,14 @@ function RegistrationForm({
     typeof item?.details.preparation === 'string'
       ? item.details.preparation
       : 'Hãy xem hướng dẫn do ban tổ chức công bố và xác nhận thời gian, địa điểm trước khi tham gia.';
+  if (item?.details.registrationMode === 'external') {
+    return (
+      <View style={{ gap: 16 }}>
+        <Notice>Thông tin tham gia do ban tổ chức công bố.</Notice>
+        <EventOrganizerLinks details={item.details} registrationOpen={!started} />
+      </View>
+    );
+  }
   return (
     <QueryState query={query}>
       {item ? (

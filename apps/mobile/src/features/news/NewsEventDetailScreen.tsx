@@ -13,6 +13,7 @@ import { eventTimeRange } from '../events/event-time';
 import { isCalendarDate } from '../events/calendar-model';
 import { PrivateModal } from '../shared/PrivateModal';
 import { useEventPhase } from '../events/useEventPhase';
+import { EventOrganizerLinks } from '../events/EventOrganizerLinks';
 
 export function NewsEventDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -41,7 +42,7 @@ function NewsEventDetail({ id }: { id: string }) {
     }, [refetch, status]),
   );
   const item = event.data;
-  const { ended } = useEventPhase(item);
+  const { started, ended } = useEventPhase(item);
   const background = dark ? colors.background : '#F0F9FF';
   const pending = command.isPending || confirmingSave;
   const disabled =
@@ -219,6 +220,10 @@ function NewsEventDetail({ id }: { id: string }) {
                   <Label size={12} style={{ lineHeight: 17 }}>
                     {item.description}
                   </Label>
+                  <EventOrganizerLinks
+                    details={item.details}
+                    registrationOpen={item.details.registrationMode === 'external' && !started}
+                  />
                   <Label size={18} bold heading>
                     Lịch trình ngắn
                   </Label>

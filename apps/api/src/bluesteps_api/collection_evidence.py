@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from .db import rows, run
 from .errors import APIError
 from .media import ASSET_COLUMNS, asset_summary, owned_asset
+from .schemas import MediaAsset
 from .security import Actor
 
 Kind = Literal["proposal", "report"]
@@ -23,7 +24,7 @@ def evidence(db: Session, kind: Kind, id: UUID) -> dict[str, Any]:
     return {"media_ids": [a["id"] for a in assets], "media": [asset_summary(a) for a in assets]}
 
 
-def public_point_photos(db: Session, point_id: UUID) -> list[dict[str, Any]]:
+def public_point_photos(db: Session, point_id: UUID) -> list[MediaAsset]:
     assets = rows(
         db,
         f"""select {ASSET_COLUMNS} from app_private.point_proposals p

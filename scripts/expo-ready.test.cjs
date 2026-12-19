@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const { once } = require('node:events');
-const { warmExpoBundles, waitExpoTunnel } = require('./expo-ready.cjs');
+const { apiReady, warmExpoBundles, waitExpoTunnel } = require('./expo-ready.cjs');
 
 const fast = {
   readyAttempts: 3,
@@ -22,6 +22,43 @@ async function serve(handler, context) {
     return new Promise((resolve) => server.close(resolve));
   });
   return `http://127.0.0.1:${server.address().port}`;
+}
+
+test('waits for the API to recover after a temporary database outage', async (context) => {
+  let calls = 0;
+  const url = await serve((request, response) => {
+    assert.equal(request.url, '/health/ready');
+    if (++calls === 1) {
+      response.writeHead(503);
+      return response.end(JSON.stringify({ error: { code: 'DATABASE_UNAVAILABLE' } }));
+    }
+    response.end(JSON.stringify({ status: 'ready' }));
+  }, context);
+  assert.equal(await apiReady(url, fast), true);
+  assert.equal(calls, 2);
+});
+
+test('does not launch another API when the first readiness check times out', async (context) => {
+  let calls = 0;
+  const url = await serve((request, response) => {
+    if (++calls > 1) response.end(JSON.stringify({ status: 'ready' }));
+  }, context);
+  assert.equal(await apiReady(url, { ...fast, readyTimeoutMs: 150 }), true);
+  assert.equal(calls, 2);
+});
+
+for (const code of ['DATABASE_UNAVAILABLE', 'NOT_READY', 'DATABASE_MIGRATION_REQUIRED']) {
+  test(`bounds readiness retries for ${code}`, async (context) => {
+    let calls = 0;
+    const url = await serve((request, response) => {
+      calls++;
+      response.writeHead(503);
+      response.end(JSON.stringify({ error: { code } }));
+    }, context);
+    const outage = code === 'DATABASE_UNAVAILABLE';
+    await assert.rejects(apiReady(url, fast), outage ? /3 lần thử/ : /migration/);
+    assert.equal(calls, outage ? 3 : 1);
+  });
 }
 
 function normalResponse(request, response) {

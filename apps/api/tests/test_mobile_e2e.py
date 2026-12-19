@@ -315,7 +315,8 @@ def test_browser_api_database(
             elif scope == "routing":
                 browser += [
                     "--grep",
-                    "collection GPS filters comparison|collection proposals photos|routing preview navigation|journey planner drag",
+                    "collection GPS filters comparison|collection proposals photos|"
+                    "routing preview navigation|journey planner drag",
                 ]
             for command in (pnpm + ["build"], browser):
                 result = subprocess.run(

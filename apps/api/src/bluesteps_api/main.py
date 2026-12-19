@@ -6,6 +6,7 @@ from uuid import uuid4
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import Engine, text
+from sqlalchemy.exc import OperationalError
 
 from . import (
     assistant,
@@ -98,8 +99,11 @@ def create_app(settings: Settings | None = None, *, engine: Engine | None = None
                 # Parse the newest collection/route fields even when the tables are
                 # empty, so an outdated database cannot pass the launcher's gate.
                 connection.execute(
-                    text("""select p.website_url,proposal.publish_photos,r.prefer_no_tolls
+                    text("""select p.website_url,proposal.publish_photos,r.prefer_no_tolls,
+                    p.cover_jpeg,a.cover_jpeg,e.cover_jpeg
                     from app_private.collection_points p
+                    cross join app_private.articles a
+                    cross join app_private.events e
                     cross join app_private.point_proposals proposal
                     cross join app_private.routes r limit 0""")
                 )
@@ -136,6 +140,9 @@ def create_app(settings: Settings | None = None, *, engine: Engine | None = None
                 )
                 if role["rolsuper"] or role["rolbypassrls"] or role["schema_owner"] or not role["runtime_member"]:
                     raise ValueError("API must use a non-owner runtime login")
+        except OperationalError:
+            # The shared handler returns DATABASE_UNAVAILABLE without disclosing connection details.
+            raise
         except Exception as exc:
             if (
                 getattr(getattr(exc, "orig", None), "sqlstate", None) == "42703"

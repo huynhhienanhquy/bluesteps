@@ -1,5 +1,7 @@
 # Dữ liệu hiển thị của BlueSteps
 
+Tài liệu lưu lại đợt chuẩn bị fixture UI trước đây. Danh mục đang dùng và lệnh xuất bản nằm trong [dữ liệu có nguồn](verified-data.md).
+
 Cập nhật 03/11/2026: đã bổ sung 9 quà cho Voucher, Giải trí và Khác (3 quà mỗi nhóm), kèm tồn kho và ảnh. Xem [danh mục phần thưởng và kiểm chứng](reward-catalog.md).
 
 Cập nhật 02/11/2026 theo yêu cầu bổ sung dữ liệu cho các màn hình và tài khoản người dùng đã chỉ định.
@@ -46,11 +48,11 @@ Lịch sử điểm mẫu gồm +600 và ba khoản -100, -200, -300, **giữ ng
 Từ `apps/api`, dùng cấu hình development/test trong `.env`:
 
 ```powershell
-& .venv/Scripts/python.exe scripts/prepare_display_data.py --email '<email tài khoản>' --allow-remote --dry-run
-& .venv/Scripts/python.exe scripts/prepare_display_data.py --email '<email tài khoản>' --allow-remote
+& .venv/Scripts/python.exe scripts/prepare_display_data.py --email '<email tài khoản kiểm thử>' --dry-run
+& .venv/Scripts/python.exe scripts/prepare_display_data.py --email '<email tài khoản kiểm thử>'
 ```
 
-Bỏ `--allow-remote` khi dùng localhost. Lệnh này là thao tác chủ động, không chạy khi ứng dụng khởi động. `seed_sample.py` ban đầu vẫn giữ fixture 3 dòng mỗi bảng và không tự xuất bản danh mục.
+Chỉ chạy lệnh trên database kiểm thử riêng ở localhost.
 
 API chạy tại `http://127.0.0.1:8000`; bản web kiểm tra tại `http://127.0.0.1:4173`. Đăng nhập tài khoản đã chọn để xem dữ liệu cá nhân; khách xem được danh mục công khai. Khi dùng Expo, tải lại màn hình hoặc mở lại app để tải dữ liệu mới và ảnh đóng gói.
 

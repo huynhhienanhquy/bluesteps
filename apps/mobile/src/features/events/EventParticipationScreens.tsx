@@ -442,12 +442,13 @@ function SummaryDetail({ id }: { id: string }) {
   const currentTags = tags ?? data?.feedback?.tags ?? [];
   const currentBody = body ?? data?.feedback?.body ?? '';
   const feedback = data?.feedback;
+  const feedbackTags = feedback?.tags ?? [];
   const hasChanges =
     !feedback ||
     currentRating !== feedback.rating ||
     currentBody.trim() !== feedback.body ||
-    currentTags.length !== feedback.tags.length ||
-    currentTags.some((tag) => !feedback.tags.includes(tag));
+    currentTags.length !== feedbackTags.length ||
+    currentTags.some((tag) => !feedbackTags.includes(tag));
   const album = data?.albumUrl && /^https:\/\//i.test(data.albumUrl) ? data.albumUrl : null;
   return (
     <EventFlowPage
@@ -497,13 +498,14 @@ function SummaryDetail({ id }: { id: string }) {
                   try {
                     const result = await refetch();
                     const saved = result.data?.feedback;
+                    const savedTags = saved?.tags ?? [];
                     if (
                       result.isSuccess &&
                       saved &&
                       saved.rating === currentRating &&
                       saved.body === currentBody.trim() &&
-                      saved.tags.length === currentTags.length &&
-                      currentTags.every((tag) => saved.tags.includes(tag))
+                      savedTags.length === currentTags.length &&
+                      currentTags.every((tag) => savedTags.includes(tag))
                     ) {
                       setRecoveredFeedback(true);
                       setRating(null);

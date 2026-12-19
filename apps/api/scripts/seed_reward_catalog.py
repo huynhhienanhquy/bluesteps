@@ -80,15 +80,14 @@ REWARDS = [
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--allow-remote", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     config = dotenv_values(ROOT / "apps/api/.env")
     if config.get("BLUESTEPS_ENVIRONMENT") not in ("development", "test"):
         raise ValueError("Reward display data requires development/test")
     raw = config.get("BLUESTEPS_MIGRATION_DATABASE_URL") or ""
-    if make_url(raw).host not in ("localhost", "127.0.0.1", "::1") and not args.allow_remote:
-        raise ValueError("Remote writes require --allow-remote")
+    if make_url(raw).host not in ("localhost", "127.0.0.1", "::1"):
+        raise ValueError("Reward display data is restricted to localhost")
     engine = create_engine(raw, hide_parameters=True, connect_args={"connect_timeout": 10, "prepare_threshold": None})
     codes = [f"display-reward-{item[0]}" for item in REWARDS]
     query = text("""select r.id::text,r.code,r.name,r.category,r.cost_points::text,

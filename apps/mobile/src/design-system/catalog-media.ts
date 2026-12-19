@@ -1,4 +1,4 @@
-// Bundled illustrations for the explicitly published sample catalog. Keys come from API data.
+// Bundled illustrations for local catalog fixtures. Keys come from API data.
 export const catalogMedia: Record<string, number> = {
   'sample-event-1': require('../../assets/images/catalog/sample-event-1.png'),
   'sample-event-2': require('../../assets/images/news/hero-banner.png'),

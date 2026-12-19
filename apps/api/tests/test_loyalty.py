@@ -40,6 +40,35 @@ def reward(owner: Engine, stock: int = 1) -> str:
     return id
 
 
+def test_reward_preview_is_private_and_cannot_be_reserved(
+    client: TestClient, owner: Engine, users: dict[str, Any]
+) -> None:
+    preview = reward(owner)
+    public = reward(owner)
+    with owner.begin() as db:
+        db.execute(
+            text("""update app_private.rewards set synthetic=true,state='retired',preview_user_id=:uid
+                    where id=:id"""),
+            {"id": preview, "uid": users["alice"]["id"]},
+        )
+        assert db.execute(
+            text("select * from app_private.reserve_reward_stock(:id,1)"), {"id": preview}
+        ).first() is None
+
+    for viewer in ("alice", "bob", None):
+        headers = users[viewer]["headers"] if viewer else {}
+        items = client.get("/v1/rewards?category=recycled", headers=headers).json()["items"]
+        ids = {item["id"] for item in items}
+        assert public in ids
+        assert (preview in ids) == (viewer == "alice")
+        detail = client.get(f"/v1/rewards/{preview}", headers=headers)
+        if viewer == "alice":
+            assert detail.status_code == 200
+            assert detail.json()["redemptionEnabled"] is False
+        else:
+            assert detail.status_code == 404
+
+
 def test_daily_claim_is_once_per_program_day_even_with_different_retry_keys(
     client: TestClient, owner: Engine, users: dict[str, Any]
 ) -> None:

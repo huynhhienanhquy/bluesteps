@@ -61,16 +61,27 @@ def prepare_public(conn: psycopg.Connection[Any], now: datetime) -> dict[str, li
     for table in ("users", "profiles", "user_preferences", "wallets"):
         for row in base[table]:
             put(conn, table, row)
-    for i, name in enumerate(("Rác tái chế", "Rác hữu cơ", "Rác vô cơ"), 1):
+    category_ids: dict[int, UUID] = {}
+    categories = (("recycle", "Rác tái chế"), ("organic", "Rác hữu cơ"), ("inorganic", "Rác vô cơ"))
+    for i, (key, name) in enumerate(categories, 1):
+        fixture_id = sample_id("waste_categories", i)
+        existing = conn.execute(
+            """select id from app_private.waste_categories where handbook_key=%s
+               order by (id=%s) desc, sort_order, code limit 1""",
+            (key, fixture_id),
+        ).fetchone()
+        category_ids[i] = existing[0] if existing else fixture_id
+        if existing and existing[0] != fixture_id:
+            continue
         put(
             conn,
             "waste_categories",
             {
-                "id": sample_id("waste_categories", i),
+                "id": fixture_id,
                 "code": f"sample-category-{i}",
                 "name": name,
                 "sort_order": i,
-                "handbook_key": ("recycle", "organic", "inorganic")[i - 1],
+                "handbook_key": key,
             },
             update=True,
         )
@@ -83,12 +94,22 @@ def prepare_public(conn: psycopg.Connection[Any], now: datetime) -> dict[str, li
         ("Pin", True),
         ("Dụng cụ y tế", True),
     ]
+    material_ids: dict[int, UUID] = {}
     for i, (name, hazardous) in enumerate(materials, 1):
+        fixture_id = sample_id("waste_materials", i)
+        existing = conn.execute(
+            """select id from app_private.waste_materials where name=%s and hazardous=%s
+               order by (id=%s) desc, code limit 1""",
+            (name, hazardous, fixture_id),
+        ).fetchone()
+        material_ids[i] = existing[0] if existing else fixture_id
+        if existing and existing[0] != fixture_id:
+            continue
         put(
             conn,
             "waste_materials",
             {
-                "id": sample_id("waste_materials", i),
+                "id": fixture_id,
                 "code": f"sample-material-{i}",
                 "name": name,
                 "hazardous": hazardous,
@@ -127,8 +148,8 @@ def prepare_public(conn: psycopg.Connection[Any], now: datetime) -> dict[str, li
                 "id": sample_id("waste_items", i),
                 "code": f"sample-item-{i}",
                 "name": f"{name}",
-                "category_id": sample_id("waste_categories", category),
-                "material_id": sample_id("waste_materials", material),
+                "category_id": category_ids[category],
+                "material_id": material_ids[material],
                 "handbook_kind": {1: "plastic", 2: "paper", 3: "metal", 5: "bag", 6: "battery", 7: "medical"}.get(
                     material
                 ),
@@ -187,7 +208,7 @@ def prepare_public(conn: psycopg.Connection[Any], now: datetime) -> dict[str, li
             put(
                 conn,
                 "point_materials",
-                {"point_id": sample_id("collection_points", i), "material_id": sample_id("waste_materials", material)},
+                {"point_id": sample_id("collection_points", i), "material_id": material_ids[material]},
             )
         start = now.replace(hour=2, minute=0, second=0, microsecond=0) + timedelta(days=i)
         put(
@@ -486,15 +507,14 @@ def prepare_personal(conn: psycopg.Connection[Any], uid: UUID, now: datetime) ->
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--email", required=True)
-    parser.add_argument("--allow-remote", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     config = dotenv_values(ROOT / "apps/api/.env")
     if config.get("BLUESTEPS_ENVIRONMENT") not in ("development", "test"):
         raise ValueError("Display samples require development/test")
     url = make_url(config["BLUESTEPS_MIGRATION_DATABASE_URL"] or "")
-    if url.host not in ("localhost", "127.0.0.1", "::1") and not args.allow_remote:
-        raise ValueError("Remote writes require --allow-remote")
+    if url.host not in ("localhost", "127.0.0.1", "::1"):
+        raise ValueError("Display samples are restricted to localhost")
     options: dict[str, Any] = dict(url.query)
     options.update(
         host=url.host,

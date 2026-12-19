@@ -17,7 +17,7 @@ pnpm api:dev
 pnpm api:worker
 ```
 
-API: `http://127.0.0.1:8000`; Swagger: `http://127.0.0.1:8000/docs`. Trong môi trường `development`, mã xác minh email khi đăng ký, gửi lại hoặc đặt lại mật khẩu luôn là `123456`, có hiệu lực 5 phút. Đăng ký tài khoản, lấy `challengeId`, gọi verify với mã này rồi login. Worker phục vụ inbox và email local tại `apps/api/.local/mail/*.json`, không gửi email thật. Mã trong môi trường `test`/`production` vẫn được tạo ngẫu nhiên. Nếu không chạy worker, mã vẫn ở outbox chờ giao.
+API chạy tại `http://127.0.0.1:8000`, Swagger tại `http://127.0.0.1:8000/docs`. Mỗi lần yêu cầu xác minh hoặc đặt lại mật khẩu tạo một mã ngẫu nhiên có hiệu lực 5 phút. Với cấu hình mail local, worker lưu thư tại `apps/api/.local/mail/*.json`. Dùng mã trong thư khớp với `challengeId` mới nhất. Nếu worker chưa chạy, thư chờ giao trong outbox.
 
 Đăng ký lại email chưa xác minh sẽ cấp yêu cầu xác minh mới và vô hiệu hóa mã cũ; mật khẩu và thông tin đăng ký ban đầu được giữ nguyên. `pnpm dev:connected` và các biến thể Go tự reload API khi sửa mã backend. Nếu API được chạy trực tiếp không có `--reload`, cần khởi động lại để nạp thay đổi.
 
@@ -47,7 +47,7 @@ $env:BLUESTEPS_MIGRATION_DATABASE_URL = 'postgresql+psycopg://postgres:<password
 uv run python scripts/bootstrap_local.py
 ```
 
-Helper chỉ chấp nhận localhost, từ chối ghi đè `.env`, áp dụng migration, tạo login hạn chế kế thừa `bluesteps_runtime` và sinh khóa RSA ngẫu nhiên. Không seed dữ liệu nghiệp vụ, reset database, tạo cloud hoặc tạo người dùng. Fixture backend chỉ dành cho kiểm thử; các bản ghi `synthetic=true` luôn bị loại khỏi danh mục API. Tài khoản mới có ví 0 điểm.
+Helper chỉ chấp nhận localhost, từ chối ghi đè `.env`, áp dụng migration, tạo login hạn chế kế thừa `bluesteps_runtime` và sinh khóa RSA ngẫu nhiên. Sau khi áp dụng migration, chạy `pnpm api:catalog` từ thư mục gốc để nạp [danh mục công khai có nguồn](../../docs/verified-data.md). Fixture backend chỉ dành cho kiểm thử local. Tài khoản mới có ví 0 điểm.
 
 Chạy API/worker từ `apps/api`:
 

@@ -468,16 +468,7 @@ function NewsHero() {
           gap: 10,
         }}
       >
-        <View style={{ flexDirection: 'row', paddingRight: 8 }}>
-          {a.people.map((source, index) => (
-            <Artwork
-              key={index}
-              source={source}
-              width={28}
-              style={{ marginRight: -8, borderRadius: 14 }}
-            />
-          ))}
-        </View>
+        <Icon name="people-outline" size={28} color={colors.brand} />
         <View style={{ flex: 1, gap: 2 }}>
           <Label family="inter" size={12} bold style={{ lineHeight: 15 }}>
             Cộng đồng xanh

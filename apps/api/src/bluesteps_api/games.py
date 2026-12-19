@@ -1,5 +1,5 @@
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Any, Literal
+from typing import Any, Literal, cast
 from uuid import UUID
 
 from fastapi import APIRouter
@@ -84,16 +84,15 @@ def read_room(db: DB, user_id: UUID, room_id: UUID, lock: bool = False) -> dict[
         if ends <= datetime.now(UTC) or all(p["submitted_at"] for p in players)
         else "playing"
     )
-    return wire(
-        {
-            **room,
-            "ends_at": ends,
-            "phase": phase,
-            "players": [{k: v for k, v in p.items() if k != "answers"} for p in players],
-            "own_answers": next(p["answers"] for p in players if p["id"] == user_id),
-            "own_reward_points": reward["delta"] if reward else 0,
-        }
-    )
+    data = {
+        **room,
+        "ends_at": ends,
+        "phase": phase,
+        "players": [{k: v for k, v in p.items() if k != "answers"} for p in players],
+        "own_answers": next(p["answers"] for p in players if p["id"] == user_id),
+        "own_reward_points": reward["delta"] if reward else 0,
+    }
+    return cast(dict[str, Any], wire(data))
 
 
 @router.post("/rooms", response_model=Room, status_code=201, operation_id="game_room_create")

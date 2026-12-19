@@ -14,7 +14,6 @@ from bluesteps_api.community_demo import seed_community_demo, seed_personal_comm
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--allow-remote", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--user-id", type=UUID, help="Add personal demo views for this explicit account only")
     args = parser.parse_args()
@@ -23,8 +22,8 @@ def main() -> None:
         raise ValueError("Community demo requires development/test")
     raw = config.get("BLUESTEPS_MIGRATION_DATABASE_URL") or ""
     url = make_url(raw)
-    if url.host not in ("localhost", "127.0.0.1", "::1") and not args.allow_remote:
-        raise ValueError("Remote writes require --allow-remote")
+    if url.host not in ("localhost", "127.0.0.1", "::1"):
+        raise ValueError("Community demo is restricted to localhost")
     engine = create_engine(raw, hide_parameters=True, connect_args={"connect_timeout": 10, "prepare_threshold": None})
     try:
         with engine.begin() as conn:

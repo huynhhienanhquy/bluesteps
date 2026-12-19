@@ -130,6 +130,8 @@ export function AuthScreen({ mode = 'login' }: { mode?: 'login' | 'register' }) 
               placeholderTextColor={colors.text}
               secureTextEntry={name === 'password' && !visible}
               autoCapitalize={name === 'email' ? 'none' : name === 'name' ? 'words' : 'none'}
+              autoCorrect={name === 'name'}
+              spellCheck={name === 'name'}
               keyboardType={name === 'email' ? 'email-address' : 'default'}
               autoComplete={
                 name === 'name'
@@ -293,8 +295,19 @@ export function AuthScreen({ mode = 'login' }: { mode?: 'login' | 'register' }) 
       {!register && verificationEmail ? (
         <View style={{ gap: 4 }}>
           <Label size={12} color={colors.muted}>
-            Nếu chưa xác minh {verificationEmail}, bạn có thể nhận lại mã để hoàn tất đăng ký.
+            Dùng email và mật khẩu bạn đã đăng ký trong BlueSteps. Nếu đây là lần đầu, hãy chọn Đăng
+            ký ngay.
           </Label>
+          <DesignLink
+            onPress={() =>
+              router.push({
+                pathname: '/forgot-password',
+                params: { email: verificationEmail, returnTo },
+              })
+            }
+          >
+            Đặt lại mật khẩu BlueSteps
+          </DesignLink>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Nhận lại mã xác minh email"

@@ -111,7 +111,7 @@ beforeEach(() => {
   jest.mocked(useApp).mockReturnValue({
     colors: palettes.light,
     api: { request: mockRequest },
-  } as ReturnType<typeof useApp>);
+  } as unknown as ReturnType<typeof useApp>);
   jest.mocked(usePages).mockReturnValue({
     isPending: false,
     isError: false,
@@ -228,7 +228,7 @@ async function details() {
     api: { request: mockRequest },
     status: 'authenticated',
     user: { id: 'alice' },
-  } as ReturnType<typeof useApp>);
+  } as unknown as ReturnType<typeof useApp>);
   jest
     .mocked(ImagePicker.launchImageLibraryAsync)
     .mockResolvedValue(selectedImage('file:///chosen.jpg'));
@@ -331,7 +331,7 @@ test('saved scan reload opens the receipt without confirming again', async () =>
     api: { request: mockRequest },
     status: 'authenticated',
     user: { id: 'alice' },
-  } as ReturnType<typeof useApp>);
+  } as unknown as ReturnType<typeof useApp>);
   const user = userEvent.setup();
   await render(<ScanScreen />);
   await user.press(screen.getByRole('button', { name: 'Xem kết quả nhận điểm' }));
@@ -346,7 +346,7 @@ test('switching accounts discards the previous selected photo and local receipt 
     api: { request: mockRequest },
     status: 'authenticated',
     user: { id: 'bob' },
-  } as ReturnType<typeof useApp>);
+  } as unknown as ReturnType<typeof useApp>);
   await screen.rerender(<ScanScreen />);
   expect(screen.getByText('Phân loại rác')).toBeVisible();
   expect(screen.queryByText('Nhựa')).toBeNull();

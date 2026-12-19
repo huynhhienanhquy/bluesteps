@@ -262,7 +262,8 @@ def proposal(body: ProposalRequest, db: DB, actor: User, key: Key = None) -> Any
             db,
             """insert into app_private.point_proposals
           (submitted_by,name,address,latitude,longitude,material_ids,hours,publish_photos)
-          values (:uid,:name,:address,:lat,:lng,cast(:materials as jsonb),:hours,:publish_photos) returning id,state,version""",
+          values (:uid,:name,:address,:lat,:lng,cast(:materials as jsonb),:hours,:publish_photos)
+          returning id,state,version""",
             uid=actor.user_id,
             name=body.name,
             address=body.address,

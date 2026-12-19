@@ -1,4 +1,4 @@
-import type { ComponentProps, PropsWithChildren, ReactNode, Ref } from 'react';
+import type { ComponentProps, ComponentRef, PropsWithChildren, ReactNode, Ref } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -29,7 +29,7 @@ export function EventFlowPage({
   footer?: ReactNode;
   navigation?: ReactNode;
   brandHeader?: boolean;
-  scrollRef?: Ref<ScrollView>;
+  scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
   onBodyLayout?: (y: number) => void;
 }>) {
   const { colors } = useApp();

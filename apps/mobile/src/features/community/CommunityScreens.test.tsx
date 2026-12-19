@@ -46,6 +46,8 @@ jest.mock('../../services/queries', () => ({
 }));
 jest.mock('expo-router', () => ({
   router: { canGoBack: () => false, push: jest.fn(), replace: jest.fn(), setParams: jest.fn() },
+  useFocusEffect: jest.fn(),
+  usePathname: () => '/community',
   useLocalSearchParams: jest.fn(),
 }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));
@@ -121,7 +123,7 @@ test('member uses server identity and follows without fabricating counts', async
   expect(screen.getByText('3 người theo dõi')).toBeVisible();
   expect(screen.getByText(member.bio)).toBeVisible();
   await user.press(screen.getByRole('button', { name: '+ Theo dõi' }));
-  expect(mockMutate).toHaveBeenLastCalledWith({
+  expect(mockAsync).toHaveBeenLastCalledWith({
     path: '/v1/me/followed-members/bob',
     method: 'PUT',
   });
@@ -133,7 +135,7 @@ test('member uses server identity and follows without fabricating counts', async
   await screen.rerender(<CommunityScreen />);
   expect(screen.getByText('4 người theo dõi')).toBeVisible();
   await user.press(screen.getByRole('button', { name: '✓ Đang theo dõi' }));
-  expect(mockMutate).toHaveBeenLastCalledWith({
+  expect(mockAsync).toHaveBeenLastCalledWith({
     path: '/v1/me/followed-members/bob',
     method: 'DELETE',
   });
@@ -195,8 +197,9 @@ test('sharing invokes platform share without awarding points or claiming deliver
     .mockResolvedValue({ action: Share.dismissedAction, activityType: undefined });
   await render(<PostOptions post={post} />);
   await user.press(screen.getByRole('button', { name: 'Chia sẻ' }));
+  await user.press(screen.getByRole('button', { name: 'Chia sẻ qua ứng dụng khác' }));
   expect(share).toHaveBeenCalledWith({
-    message: `${post.authorName}: ${post.body}\nbluesteps://discussion?id=post`,
+    message: 'bluesteps://discussion?id=post',
   });
   expect(mockMutate).not.toHaveBeenCalled();
   expect(mockAsync).not.toHaveBeenCalled();
